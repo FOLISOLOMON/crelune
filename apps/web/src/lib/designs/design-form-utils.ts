@@ -99,6 +99,40 @@ export function formatCivilIsoDisplay(isoDate: string | null | undefined): strin
   return `${day} ${monthLabel} ${year}`;
 }
 
+export function formatByteSize(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) {
+    return '—';
+  }
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  const mb = kb / 1024;
+  return `${mb.toFixed(2)} MB`;
+}
+
+export function formatDateTimeDisplay(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export async function computeBufferSha256Hex(
+  buffer: ArrayBuffer
+): Promise<string> {
+  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+  const bytes = new Uint8Array(hashBuffer);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export interface DesignJobFormValues {
   title: string;
   category: DesignCategory;
@@ -106,13 +140,10 @@ export interface DesignJobFormValues {
   initialStatus: 'DRAFT' | 'PENDING';
   memberId: string;
   birthdayTargetYear: string;
-  templateId: string;
-  templateVersionId: string;
   dueDate: string;
   targetPlatform: string;
   dimensions: string;
   requiredText: string;
-  preferredTemplateNote: string;
   referenceNotes: string;
   notes: string;
 }
@@ -124,13 +155,10 @@ export const EMPTY_DESIGN_JOB_FORM_VALUES: DesignJobFormValues = {
   initialStatus: 'DRAFT',
   memberId: '',
   birthdayTargetYear: '',
-  templateId: '',
-  templateVersionId: '',
   dueDate: '',
   targetPlatform: '',
   dimensions: '',
   requiredText: '',
-  preferredTemplateNote: '',
   referenceNotes: '',
   notes: '',
 };
@@ -146,13 +174,10 @@ export function designJobDetailToFormValues(
     memberId: job.memberId ?? '',
     birthdayTargetYear:
       job.birthdayTargetYear !== null ? String(job.birthdayTargetYear) : '',
-    templateId: job.templateId ?? '',
-    templateVersionId: job.templateVersionId ?? '',
     dueDate: job.dueDate ?? '',
     targetPlatform: job.targetPlatform ?? '',
     dimensions: job.dimensions ?? '',
     requiredText: job.requiredText ?? '',
-    preferredTemplateNote: job.preferredTemplateNote ?? '',
     referenceNotes: job.referenceNotes ?? '',
     notes: job.notes ?? '',
   };
@@ -184,15 +209,10 @@ export function buildCreateDesignJobPayload(
     initialStatus: values.initialStatus,
     memberId: values.memberId || null,
     birthdayTargetYear,
-    templateId: values.templateId || null,
-    templateVersionId: values.templateId
-      ? values.templateVersionId || null
-      : null,
     dueDate: values.dueDate || null,
     targetPlatform: values.targetPlatform || null,
     dimensions: values.dimensions || null,
     requiredText: values.requiredText || null,
-    preferredTemplateNote: values.preferredTemplateNote || null,
     referenceNotes: values.referenceNotes || null,
     notes: values.notes || null,
   });
@@ -275,17 +295,6 @@ export function buildUpdateDesignJobPayload(
     patch.birthdayTargetYear = nextTargetYear;
   }
 
-  const nextTemplateId = values.templateId || null;
-  const nextTemplateVersionId = nextTemplateId
-    ? values.templateVersionId || null
-    : null;
-  if (nextTemplateId !== (initial.templateId ?? null)) {
-    patch.templateId = nextTemplateId;
-    patch.templateVersionId = nextTemplateVersionId;
-  } else if (nextTemplateVersionId !== (initial.templateVersionId ?? null)) {
-    patch.templateVersionId = nextTemplateVersionId;
-  }
-
   const nextDueDate = normalize(values.dueDate);
   if (nextDueDate !== initial.dueDate) patch.dueDate = nextDueDate;
 
@@ -302,11 +311,6 @@ export function buildUpdateDesignJobPayload(
   const nextRequiredText = normalize(values.requiredText);
   if (nextRequiredText !== initial.requiredText) {
     patch.requiredText = nextRequiredText;
-  }
-
-  const nextTemplateNote = normalize(values.preferredTemplateNote);
-  if (nextTemplateNote !== initial.preferredTemplateNote) {
-    patch.preferredTemplateNote = nextTemplateNote;
   }
 
   const nextReferenceNotes = normalize(values.referenceNotes);

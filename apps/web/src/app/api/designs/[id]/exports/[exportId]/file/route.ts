@@ -4,7 +4,7 @@ import {
   handleDesignRouteError,
   parseDesignJobIdOrError,
 } from '@/lib/designs/design-http';
-import { getExportDeliverableFile } from '@/lib/designs/job-preparation-service';
+import { getExportDeliverableFile } from '@/lib/designs/design-export-service';
 
 export async function GET(
   request: Request,

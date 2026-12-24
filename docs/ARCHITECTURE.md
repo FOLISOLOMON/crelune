@@ -11,11 +11,17 @@
 ## 1. Executive Architectural Summary
 
 > [!IMPORTANT]
-> **Implementation Status: Milestones 0–5 Complete; Milestone 6 Stages 6.1–6.2 Implemented**
+> **Implementation Status & Scope Revision (2026-12-24 — ADR 017)**
 >
-> Through Milestone 6 Stage 6.2, CRELUNE Web (`apps/web`), Windows Creative Agent (`apps/agent`), CRELUNE Mobile native foundation (`apps/mobile` — Expo SDK 58 + Expo Router + SecureStore + single-flight refresh client + 5-tab shell with live Home), shared domain packages (`@crelune/shared`, `@crelune/ui`, `@crelune/database`), and Neon Lakebase Postgres persistence are **IMPLEMENTED**.
+> Per explicit Product Owner decision (**ADR 017**), **Affinity 3.3 integration, PSD/template automation, the Windows Creative Agent (`apps/agent`), and the Asset Library placeholder have been retired and removed.**
 >
-> Mobile operational modules (Stages 6.3–6.7), Programmes & Events (Milestone 7), and Asset Library (Milestone 8) remain scheduled sequentially according to the Development Roadmap.
+> CRELUNE now operates as a **two-app church birthday, events, and flyer management system**:
+> - **CRELUNE Web (`apps/web`)** — Next.js 15 App Router, React 19, TypeScript, Tailwind CSS + backend REST APIs.
+> - **CRELUNE Mobile (`apps/mobile`)** — React Native, Expo SDK 58, Expo Router (native iOS/Android, zero WebViews).
+> - **Shared Packages** — `@crelune/shared`, `@crelune/ui`, `@crelune/database` (Neon Lakebase Postgres + Prisma).
+> - **Private Object Storage** — `crelune-dev-member-photos` (private member photos) and `crelune-dev-creative` (finished PNG/JPEG/PDF flyer deliverables).
+>
+> Active modules: Auth & Security, Members & Photos, Birthdays & Reminders, Flyer / Design Management (with manual finished-flyer uploads & explicit publish approval), and Events & Programmes. The diagram and subsystem text below retain historical context; see `README.md` and ADR 017 in `docs/TECHNICAL_DECISIONS.md` for the authoritative active architecture.
 
 CRELUNE (*kreh-LOON*) is a personal creative and media operations platform designed for a single owner/operator (church media lead and graphic designer). The proposed architecture coordinates three distinct clients through a single unified backend and canonical PostgreSQL database:
 

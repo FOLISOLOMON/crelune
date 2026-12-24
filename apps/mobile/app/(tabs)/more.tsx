@@ -7,9 +7,7 @@ import {
   BellRing,
   Cake,
   CalendarClock,
-  FolderArchive,
   Info,
-  LayoutTemplate,
   Smartphone,
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +16,6 @@ import { mobileApiClient } from '@/auth/runtime';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ListRow } from '@/components/ui/ListRow';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
-import { RoadmapNoticeCard } from '@/components/ui/RoadmapNoticeCard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
@@ -187,25 +184,6 @@ export default function MoreTabScreen() {
               accessibilityHint="Opens church events, programmes, and material checklists"
               onPress={() => router.push('/events' as Href)}
             />
-
-            <ListRow
-              testID="more-row-templates"
-              title="Templates Reference"
-              subtitle="Read-only catalog of registered Affinity & PSD masters"
-              leading={
-                <View style={styles.rowIconWrap}>
-                  <LayoutTemplate
-                    size={18}
-                    strokeWidth={1.75}
-                    color={colors.text.primary}
-                  />
-                </View>
-              }
-              showChevron
-              showDivider
-              accessibilityHint="Opens your read-only templates catalog"
-              onPress={() => router.push('/templates' as Href)}
-            />
           </SurfaceCard>
         </View>
 
@@ -244,8 +222,8 @@ export default function MoreTabScreen() {
 
             <ListRow
               testID="more-row-devices"
-              title="Connected Devices & Agent"
-              subtitle="Manage signed-in mobile devices and Windows agent status"
+              title="Connected Devices"
+              subtitle="Manage signed-in mobile devices and session security"
               leading={
                 <View style={styles.rowIconWrap}>
                   <Smartphone
@@ -257,7 +235,7 @@ export default function MoreTabScreen() {
               }
               showChevron
               showDivider
-              accessibilityHint="Opens connected devices and creative agent status"
+              accessibilityHint="Opens connected mobile devices and session security"
               onPress={() => router.push('/settings/devices' as Href)}
             />
 
@@ -276,20 +254,6 @@ export default function MoreTabScreen() {
               onPress={() => router.push('/settings/about' as Href)}
             />
           </SurfaceCard>
-        </View>
-
-        {/* Honest Upcoming Roadmap */}
-        <View style={styles.sectionBlock}>
-          <SectionHeader title="Upcoming Roadmap" meta="Next planned milestone" />
-          <View style={styles.roadmapList}>
-            <RoadmapNoticeCard
-              testID="more-roadmap-assets"
-              milestoneLabel="Milestone 8"
-              title="Asset Library"
-              description="Categorized logos, backgrounds, textures, and finished creative artwork vault will arrive in Milestone 8."
-              icon={<FolderArchive size={18} color={colors.text.secondary} />}
-            />
-          </View>
         </View>
 
         {/* Secure Sign Out */}

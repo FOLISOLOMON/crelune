@@ -14,11 +14,11 @@ import {
 import { Shield, Database, User, Sliders } from 'lucide-react';
 import { SessionRevokedNotice } from '@/components/auth/SessionRevokedNotice';
 import { BirthdayPreferencesCard } from '@/components/settings/BirthdayPreferencesCard';
-import { CreativeAgentsCard } from '@/components/settings/CreativeAgentsCard';
+import { CaptionTemplatesCard } from '@/components/settings/CaptionTemplatesCard';
 import { MobileDevicesCard } from '@/components/settings/MobileDevicesCard';
-import { listCreativeAgents } from '@/lib/agents/agent-service';
 import { listMobileDevices } from '@/lib/auth/mobile-auth-service';
 import { loadOwnerBirthdayPreferences } from '@/lib/birthdays/birthday-preferences';
+import { listCaptionTemplates } from '@/lib/captions/caption-template-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,29 +34,29 @@ export default async function SettingsPage() {
   }
 
   const { profile, preferences } = auth.owner;
-  const [dbHealth, birthdayPreferences, registeredAgents, mobileDevices] =
+  const [dbHealth, birthdayPreferences, mobileDevices, captionTemplates] =
     await Promise.all([
       checkDatabaseConnection(),
       loadOwnerBirthdayPreferences(prisma, profile.id),
-      listCreativeAgents(profile.organisationId),
       listMobileDevices({
         userId: profile.id,
         organisationId: profile.organisationId,
       }),
+      listCaptionTemplates(profile.organisationId),
     ]);
 
   return (
     <div className="space-y-6">
       <Header
         title="Settings & Workspace Configuration"
-        description="Owner profile, infrastructure status, birthday scheduling rules, Windows Creative Agents, connected mobile devices, and application preferences"
+        description="Owner profile, infrastructure status, birthday scheduling rules, connected mobile devices, and application preferences"
       />
 
       {/* Interactive Birthday & Reminder Preferences */}
       <BirthdayPreferencesCard initialPreferences={birthdayPreferences} />
 
-      {/* Windows Creative Agents Pairing & Revocation */}
-      <CreativeAgentsCard initialAgents={registeredAgents} />
+      {/* Reusable Post Caption Templates */}
+      <CaptionTemplatesCard initialTemplates={captionTemplates} />
 
       {/* Connected Mobile Devices Visibility & Revocation (Stage 6.1) */}
       <MobileDevicesCard initialDevices={mobileDevices} />
@@ -161,28 +161,28 @@ export default async function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Creative Operations Defaults */}
+        {/* Flyer & Event Defaults */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
               <Sliders className="w-4 h-4 text-[#6541A5]" />
-              <CardTitle>Creative Export &amp; Future Milestone Defaults</CardTitle>
+              <CardTitle>Flyer Export &amp; Event Defaults</CardTitle>
             </div>
             <CardDescription>
-              Baseline parameters reserved for event programmes and Affinity automation.
+              Baseline parameters for church events and finished flyer uploads.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
               <p className="text-xs text-[#77727F]">Event Flyer Lead Time</p>
               <p className="text-sm font-medium text-[#24212B]">
-                {preferences?.leadTimeDaysEvent ?? 21} days prior to event (Milestone 7)
+                {preferences?.leadTimeDaysEvent ?? 21} days prior to event
               </p>
             </div>
             <div>
-              <p className="text-xs text-[#77727F]">Default Affinity Export Preset</p>
+              <p className="text-xs text-[#77727F]">Default Flyer Export Format</p>
               <p className="text-sm font-medium text-[#24212B]">
-                {preferences?.defaultExportFormat || 'PNG'} (Milestone 5)
+                {preferences?.defaultExportFormat || 'PNG'}
               </p>
             </div>
             <div>

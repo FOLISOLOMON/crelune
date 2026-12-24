@@ -2,129 +2,109 @@
 
 > **Create. Organise. Bring ideas to life.**
 
-CRELUNE (*kreh-LOON*) is a personal creative and media operations platform designed to help an individual manage creative responsibilities, church media activities, member records, birthdays, events, design jobs, creative templates, and production workflows from a single, unified workspace.
+CRELUNE (*kreh-LOON*) is a personal **church birthday, events, and flyer management system** designed to help an individual organise church member records, birthdays, automated reminders, church events and programmes, flyer jobs, and finished flyer deliverables across Web and Mobile.
 
 ---
 
 ## 1. Product Overview
 
-The founder performs creative and media responsibilities within a church environment, including:
-- Designing birthday flyers and programme materials.
-- Managing announcements and church creative resources.
-- Remembering important member dates and anniversaries.
-- Tracking design jobs from inception to publication.
-- Automating repetitive template preparation while keeping final creative control.
+CRELUNE focuses on practical day-to-day church media operations:
+- Managing church member profiles, birthdays (date-only, optional birth year, leap-day policy), and private member photos.
+- Generating and tracking birthday reminders and in-app/push notifications.
+- Planning church events and programmes (Sunday services, prayer meetings, conferences, youth programmes, outreach) with material checklists linked directly to flyer jobs.
+- Tracking flyer/design jobs from brief to review, approval, export, and explicit publication.
+- Uploading, previewing, and approving finished **PNG, JPEG, and PDF** flyer files privately on Web and Mobile.
 
-CRELUNE eliminates forgotten responsibilities, scattered information, and manual coordination by turning incoming information into actionable creative jobs and exported creative output.
-
----
-
-## 2. Platform Architecture & Status Classification
-
-To maintain architectural integrity, CRELUNE strictly distinguishes between confirmed product requirements, existing infrastructure, proposed architectures, and unresolved decisions:
-
-### 2.1 Confirmed Project Requirements (Product Master Specification)
-- **Single-Owner Focus**: Built initially for one owner and system administrator. No premature multi-tenant SaaS features, invitations, or enterprise RBAC.
-- **Three-Platform Model**:
-  - *CRELUNE Web*: The central desktop workspace for managing members, viewing calendars, cataloging templates, and tracking design production.
-  - *CRELUNE Mobile*: A dedicated native-feeling companion application (strictly zero WebViews) for everyday capture, birthday notifications, and rapid member photo entry.
-  - *CRELUNE Windows Creative Agent*: A local Windows desktop bridge connecting the cloud backend to the founder's Affinity 3.3 creative environment.
-- **Creative Control**: Automation assists with data gathering and preparation; the founder retains complete creative control and final approval over all artwork.
-- **Document Safety**: Master Affinity (`.afdesign`, `.aftemplate`) and Photoshop (`.psd`) templates must never be overwritten.
-- **Privacy & Security**: Church members' birthdays, phone numbers, and photographs are private community data. Permanent public links and unauthenticated member directories are strictly prohibited.
-
-### 2.2 Existing Infrastructure (Repository State)
-- **Workstation Environment**: Windows 11 with Node.js (`v24.21.0`), npm (`11.19.0`), and Serif Affinity 3.3 installed.
-- **Monorepo Structure**: Root `package.json` with native npm workspaces (`apps/*`, `packages/*`), including `@crelune/shared` and `@crelune/ui`.
-- **Development Database**: Neon Lakebase Postgres instance initialized and linked for development via `.env.local`.
-- **Governance & Skills**: Master operating rules in `.agents/AGENTS.md` and 9 specialized AI skills in `.agents/skills/`.
-
-### 2.3 Proposed Technical Architecture (Starting Baseline)
-- **Web**: Next.js (App Router), React, TypeScript, Tailwind CSS, and Radix UI accessible primitives.
-- **Mobile**: React Native, Expo SDK, and TypeScript.
-- **Shared Backend & APIs**: TypeScript API routes and domain services using Prisma ORM with PostgreSQL.
-- **Windows Creative Agent**: Dedicated background process bridging local Affinity 3.3 automation without browser security bypasses.
-
-### 2.4 Unresolved Implementation Decisions (Awaiting Milestone Evaluation)
-- **Affinity 3.3 Automation IPC Mechanism**: Whether the Windows Creative Agent communicates via CLI script execution, developer SDK ports, or UI automation will be empirically determined through testing in **Milestone 1**.
-- **Private Object Storage Provider**: Selection between Cloudflare R2, AWS S3, or Neon Object Storage will be evaluated based on cost and egress fees in **Milestone 3 & 8**.
-- **Mobile Push Notification Service**: Selection between Expo Push Notification Service and direct Firebase Cloud Messaging (FCM) will be finalized in **Milestone 6**.
-- **Production Hosting Platform**: Final production hosting provider will be confirmed during release planning in **Milestone 9**.
+You design your flyers in whichever tool you prefer (Affinity, Canva, Photoshop, etc.), then upload and manage the finished deliverables inside CRELUNE. *(Affinity 3.3, PSD template automation, the Windows Creative Agent, and the Asset Library placeholder were intentionally retired — see ADR 017 in [`docs/TECHNICAL_DECISIONS.md`](./docs/TECHNICAL_DECISIONS.md).)*
 
 ---
 
-## 3. Specialist AI Skill System
+## 2. Architecture
 
-Development is governed by 9 specialized Google Antigravity Agent Skills in [`.agents/skills/`](./.agents/skills/):
-
-| Skill | Focus Area |
-| :--- | :--- |
-| [`crelune-product-architect`](./.agents/skills/crelune-product-architect/SKILL.md) | Milestone progression, system boundaries, and ADR governance. |
-| [`crelune-ui-ux`](./.agents/skills/crelune-ui-ux/SKILL.md) | Visual tokens, anti-clutter enforcement, layout ergonomics. |
-| [`crelune-frontend`](./.agents/skills/crelune-frontend/SKILL.md) | Next.js App Router, React, strict TypeScript, responsive layouts. |
-| [`crelune-backend`](./.agents/skills/crelune-backend/SKILL.md) | API design, service layers, job orchestration, signed URLs. |
-| [`crelune-database`](./.agents/skills/crelune-database/SKILL.md) | PostgreSQL, Prisma migrations, non-destructive safety, indexes. |
-| [`crelune-mobile`](./.agents/skills/crelune-mobile/SKILL.md) | React Native + Expo native companion app, camera capture. |
-| [`crelune-affinity-integration`](./.agents/skills/crelune-affinity-integration/SKILL.md) | Windows Agent, Affinity 3.3 JS scripting, template protection. |
-| [`crelune-security`](./.agents/skills/crelune-security/SKILL.md) | Authentication, PII & photo privacy, signed storage URLs. |
-| [`crelune-qa`](./.agents/skills/crelune-qa/SKILL.md) | Testing pyramid, workflow verification, regression prevention. |
-
-Project operating rules are maintained in [`.agents/AGENTS.md`](./.agents/AGENTS.md).
+- **Single-Owner Scope**: Built for one owner/operator. No public registration, invitations, or multi-tenant SaaS complexity.
+- **Two Connected Apps**:
+  - **CRELUNE Web (`apps/web`)**: Next.js 15 App Router, React 19, TypeScript, Tailwind CSS — central management workspace and backend REST APIs.
+  - **CRELUNE Mobile (`apps/mobile`)**: React Native, Expo SDK 58, Expo Router, TypeScript — native iOS/Android companion app (zero WebViews).
+- **Shared Packages**:
+  - **`@crelune/shared`**: Domain rules, Zod validation schemas, route definitions, and DTOs.
+  - **`@crelune/ui`**: Shared design tokens (`#6541A5` primary palette) and accessible React web components.
+  - **`@crelune/database`**: Prisma ORM schema and client targeting Neon Lakebase Postgres (dual pooled/direct URLs).
+- **Private Object Storage**: S3-compatible Neon Object Storage with two isolated private buckets:
+  - `crelune-dev-member-photos` — private church member photographs (EXIF stripped, bounded authenticated streaming).
+  - `crelune-dev-creative` — private finished flyer deliverables (`PNG`, `JPEG`, `PDF`) uploaded via short-lived presigned PUT URLs with SHA-256 and magic-byte verification.
 
 ---
 
-## 4. Development Documentation (Scheduled Milestone 0 Deliverables)
+## 3. Active Modules
 
-Authoritative specifications are maintained in [`docs/`](./docs/):
-
-- [`docs/PRODUCT_MASTER_SPECIFICATION.md`](./docs/PRODUCT_MASTER_SPECIFICATION.md): **[Authoritative Requirement]** Product master specification.
-- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): *[Milestone 0 Deliverable]* Cross-platform technical architecture and subsystem boundaries.
-- [`docs/DATABASE_DESIGN.md`](./docs/DATABASE_DESIGN.md): *[Milestone 0 Deliverable]* Relational schema, Prisma models, indexing, and migration rules.
-- [`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md): *[Milestone 0 Deliverable]* Visual design tokens, color palette, typography, and UI guidelines.
-- [`docs/SECURITY.md`](./docs/SECURITY.md): *[Milestone 0 Deliverable]* Threat modeling, authentication, PII photo protection, and input safety.
-- [`docs/DEVELOPMENT_ROADMAP.md`](./docs/DEVELOPMENT_ROADMAP.md): *[Milestone 0 Deliverable]* Milestone 0 through Milestone 9 roadmap and deliverables.
-- [`docs/TECHNICAL_DECISIONS.md`](./docs/TECHNICAL_DECISIONS.md): *[Milestone 0 Deliverable]* Architectural Decision Records (ADRs).
-- [`docs/TESTING_STRATEGY.md`](./docs/TESTING_STRATEGY.md): *[Milestone 0 Deliverable]* Testing tiers, verification protocols, and acceptance criteria.
-- [`docs/CHANGELOG.md`](./docs/CHANGELOG.md): *[Milestone 0 Deliverable]* Historical record of changes and milestone milestones.
-- [`docs/milestones/MILESTONE_1_AFFINITY_VALIDATION.md`](./docs/milestones/MILESTONE_1_AFFINITY_VALIDATION.md): *[Milestone 1 Deliverable]* Affinity 3.3 technical validation & empirical boundaries.
-- [`docs/milestones/MILESTONE_2_WEB_FOUNDATION.md`](./docs/milestones/MILESTONE_2_WEB_FOUNDATION.md): *[Milestone 2 Deliverable]* Web application foundation, responsive shell, owner auth, and Neon database integration.
+| Module | Capabilities | Web | Mobile |
+| :--- | :--- | :--- | :--- |
+| **Authentication & Security** | Single-owner login, HMAC-SHA256 web sessions, rotating mobile Bearer/refresh tokens, login throttling, audit log, device revocation | `/login`, `/settings` | `/(auth)/login`, `/settings/devices` |
+| **Members & Photos** | Directory, duplicate warning, archive/restore, private member photo upload & streaming | `/members`, `/members/[id]` | `/(tabs)/members`, `/members/[id]` |
+| **Birthdays & Reminders** | Date-only birthdays, leap-day policy (`FEB_28` / `MAR_1`), monthly calendar, prep status tracking, lead-time reminders, cron endpoint | `/birthdays`, `/notifications`, `/settings` | `/(tabs)/calendar`, `/notifications`, `/settings/birthdays` |
+| **Flyer / Design Management** | Brief creation, category/priority/due date tracking, status pipeline (`DRAFT` → `PUBLISHED`), finished PNG/JPEG/PDF upload, private preview & publish approval | `/designs`, `/designs/[id]` | `/(tabs)/designs`, `/designs/[id]` |
+| **Events & Programmes** | Church calendar, event statuses, required flyer/slide checklists linked directly to Design Jobs, event reminders | `/events`, `/events/[id]` | `/events`, `/events/[id]` |
 
 ---
 
-## 5. Current Project Status
+## 4. Specialist AI Skill System
 
-- **Current Milestone**: **Milestone 2 — Web Foundation (COMPLETE)**
-- **Web Application**: Next.js App Router (`apps/web`) with responsive shell, navigation, and owner authentication.
-- **Design System**: Reusable tokens and components (`@crelune/ui`) implementing the approved palette.
-- **Database Layer**: Neon Lakebase Postgres synchronized with Prisma (`@crelune/database`) using dual-URL pooling.
-- **Next Milestone**: **Milestone 3 — Members and Birthdays**
+Development is governed by 8 specialized skills in [`.agents/skills/`](./.agents/skills/):
+- `crelune-product-architect`
+- `crelune-ui-ux`
+- `crelune-frontend`
+- `crelune-backend`
+- `crelune-database`
+- `crelune-mobile`
+- `crelune-security`
+- `crelune-qa`
+
+Master operating instructions live in [`.agents/AGENTS.md`](./.agents/AGENTS.md).
 
 ---
 
-## 6. Getting Started (Development Operations)
+## 5. Documentation
+
+- [`docs/PRODUCT_MASTER_SPECIFICATION.md`](./docs/PRODUCT_MASTER_SPECIFICATION.md)
+- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
+- [`docs/DATABASE_DESIGN.md`](./docs/DATABASE_DESIGN.md)
+- [`docs/DESIGN_SYSTEM.md`](./docs/DESIGN_SYSTEM.md)
+- [`docs/SECURITY.md`](./docs/SECURITY.md)
+- [`docs/DEVELOPMENT_ROADMAP.md`](./docs/DEVELOPMENT_ROADMAP.md)
+- [`docs/TECHNICAL_DECISIONS.md`](./docs/TECHNICAL_DECISIONS.md)
+- [`docs/STORAGE_CREATIVE_BUCKET.md`](./docs/STORAGE_CREATIVE_BUCKET.md)
+- [`docs/TESTING_STRATEGY.md`](./docs/TESTING_STRATEGY.md)
+- [`docs/CHANGELOG.md`](./docs/CHANGELOG.md)
+
+---
+
+## 6. Getting Started
 
 ### Prerequisites
 - Node.js `>= 20.0.0`
 - npm `>= 10.0.0`
-- Neon Lakebase Postgres branch configured in `.env.local`
+- Neon Lakebase Postgres branch & Neon Object Storage buckets configured in `.env.local`
 
 ### Commands
 ```bash
-# Install dependencies across all workspaces
+# Install dependencies
 npm install
 
-# Run automated tests across all packages
-npm test
-
-# Run static type checking across all packages
+# Run type checks across all workspaces
 npm run type-check
 
-# Build the complete monorepo
+# Run linting across all workspaces
+npm run lint
+
+# Run unit and component tests across all workspaces
+npm test
+
+# Build monorepo
 npm run build
 
-# Start local web development server
+# Start local web dev server
 npm run dev
 
-# Provision or verify the single owner account via local CLI
+# Provision or verify the single owner account via CLI
 npm run owner:create
 ```

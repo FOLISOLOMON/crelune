@@ -22,14 +22,10 @@ import {
   type DesignPriority,
   type ExportFileFormat,
   type ExportRecordSummary,
-  type TemplateFileFormat,
-  type TemplateInspectionStatus,
-  type TemplateStudioType,
   type UpdateDesignJobInput,
 } from '@crelune/shared';
 import { ApiClientError } from '@/api/client';
 import { TemporaryRefreshError } from '@/auth/session-manager';
-import type { StatusTone } from '@/theme/status-tones';
 
 export type DesignJobStatusCounts = Record<DesignJobStatus, number>;
 
@@ -40,12 +36,9 @@ export interface DesignJobFormValues {
   initialStatus: 'DRAFT' | 'PENDING';
   memberId: string | null;
   birthdayTargetYear: string;
-  templateId: string | null;
-  templateVersionId: string | null;
   dueDate: string;
   targetPlatform: string;
   dimensions: string;
-  preferredTemplateNote: string;
   requiredText: string;
   referenceNotes: string;
   notes: string;
@@ -68,12 +61,9 @@ export const DEFAULT_DESIGN_JOB_FORM_VALUES: DesignJobFormValues = {
   initialStatus: 'DRAFT',
   memberId: null,
   birthdayTargetYear: '',
-  templateId: null,
-  templateVersionId: null,
   dueDate: '',
   targetPlatform: '',
   dimensions: '',
-  preferredTemplateNote: '',
   requiredText: '',
   referenceNotes: '',
   notes: '',
@@ -105,8 +95,6 @@ export function createInitialFormValuesFromParams(params: {
   memberId?: string;
   category?: string;
   birthdayTargetYear?: string;
-  templateId?: string;
-  templateVersionId?: string;
   dueDate?: string;
   title?: string;
 }): DesignJobFormValues {
@@ -126,18 +114,6 @@ export function createInitialFormValuesFromParams(params: {
       ? params.birthdayTargetYear.trim()
       : '';
 
-  const templateId =
-    typeof params.templateId === 'string' && params.templateId.trim().length > 0
-      ? params.templateId.trim()
-      : null;
-
-  const templateVersionId =
-    templateId &&
-    typeof params.templateVersionId === 'string' &&
-    params.templateVersionId.trim().length > 0
-      ? params.templateVersionId.trim()
-      : null;
-
   const dueDate =
     typeof params.dueDate === 'string' ? params.dueDate.trim() : '';
 
@@ -149,19 +125,11 @@ export function createInitialFormValuesFromParams(params: {
     category,
     memberId,
     birthdayTargetYear,
-    templateId,
-    templateVersionId,
     dueDate,
   };
 }
 
 export function createFormValuesFromJob(job: DesignJobDetail): DesignJobFormValues {
-  const resolvedTemplateId =
-    job.templateId ?? job.templateBinding?.templateId ?? null;
-  const resolvedTemplateVersionId = resolvedTemplateId
-    ? (job.templateVersionId ?? job.templateBinding?.templateVersionId ?? null)
-    : null;
-
   return {
     title: job.title,
     category: job.category,
@@ -172,12 +140,9 @@ export function createFormValuesFromJob(job: DesignJobDetail): DesignJobFormValu
       job.category === 'BIRTHDAY_FLYER' && job.birthdayTargetYear !== null
         ? String(job.birthdayTargetYear)
         : '',
-    templateId: resolvedTemplateId,
-    templateVersionId: resolvedTemplateVersionId,
     dueDate: job.dueDate ?? '',
     targetPlatform: job.targetPlatform ?? '',
     dimensions: job.dimensions ?? '',
-    preferredTemplateNote: job.preferredTemplateNote ?? '',
     requiredText: job.requiredText ?? '',
     referenceNotes: job.referenceNotes ?? '',
     notes: job.notes ?? '',
@@ -195,12 +160,9 @@ export function areDesignJobFormValuesEqual(
     a.initialStatus === b.initialStatus &&
     a.memberId === b.memberId &&
     a.birthdayTargetYear === b.birthdayTargetYear &&
-    a.templateId === b.templateId &&
-    a.templateVersionId === b.templateVersionId &&
     a.dueDate === b.dueDate &&
     a.targetPlatform === b.targetPlatform &&
     a.dimensions === b.dimensions &&
-    a.preferredTemplateNote === b.preferredTemplateNote &&
     a.requiredText === b.requiredText &&
     a.referenceNotes === b.referenceNotes &&
     a.notes === b.notes
@@ -277,18 +239,9 @@ export function validateAndBuildCreatePayload(
     initialStatus: values.initialStatus,
     memberId: values.memberId ?? null,
     birthdayTargetYear: values.category === 'BIRTHDAY_FLYER' ? parsedYear : null,
-    ...(values.templateId
-      ? {
-          templateId: values.templateId,
-          ...(values.templateVersionId
-            ? { templateVersionId: values.templateVersionId }
-            : {}),
-        }
-      : {}),
     dueDate: normalizeOptionalText(values.dueDate),
     targetPlatform: normalizeOptionalText(values.targetPlatform),
     dimensions: normalizeOptionalText(values.dimensions),
-    preferredTemplateNote: normalizeOptionalText(values.preferredTemplateNote),
     requiredText: normalizeOptionalText(values.requiredText),
     referenceNotes: normalizeOptionalText(values.referenceNotes),
     notes: normalizeOptionalText(values.notes),
@@ -346,21 +299,6 @@ export function validateAndBuildUpdatePayload(
     diff.memberId = values.memberId ?? null;
   }
 
-  if (values.templateId !== original.templateId) {
-    diff.templateId = values.templateId ?? null;
-    if (values.templateId === null) {
-      if (original.templateVersionId !== null) {
-        diff.templateVersionId = null;
-      }
-    } else if (values.templateVersionId !== original.templateVersionId) {
-      diff.templateVersionId = values.templateVersionId ?? null;
-    }
-  } else if (values.templateVersionId !== original.templateVersionId) {
-    diff.templateVersionId = values.templateId
-      ? (values.templateVersionId ?? null)
-      : null;
-  }
-
   const originalYear =
     original.category === 'BIRTHDAY_FLYER' && original.birthdayTargetYear.trim()
       ? Number.parseInt(original.birthdayTargetYear.trim(), 10)
@@ -392,13 +330,6 @@ export function validateAndBuildUpdatePayload(
   const nextDimensions = normalizeOptionalText(values.dimensions);
   if (nextDimensions !== normalizeOptionalText(original.dimensions)) {
     diff.dimensions = nextDimensions;
-  }
-
-  const nextTemplateNote = normalizeOptionalText(values.preferredTemplateNote);
-  if (
-    nextTemplateNote !== normalizeOptionalText(original.preferredTemplateNote)
-  ) {
-    diff.preferredTemplateNote = nextTemplateNote;
   }
 
   const nextRequiredText = normalizeOptionalText(values.requiredText);
@@ -526,13 +457,6 @@ export function getDesignExportFilePath(
   return `/api/designs/${encodeURIComponent(designJobId)}/exports/${encodeURIComponent(exportId)}/file`;
 }
 
-export function getTemplatePreviewPath(
-  templateId: string,
-  versionId: string
-): string {
-  return `/api/templates/${encodeURIComponent(templateId)}/versions/${encodeURIComponent(versionId)}/preview`;
-}
-
 export function buildExportFileName(
   jobTitle: string,
   exp: Pick<ExportRecordSummary, 'id' | 'format'>
@@ -546,50 +470,6 @@ export function buildExportFileName(
     exp.format === 'JPEG' ? 'jpg' : exp.format === 'PDF' ? 'pdf' : 'png';
   const base = slug.length > 0 ? slug : 'crelune-design';
   return `${base}-${exp.id.slice(-6)}.${ext}`;
-}
-
-export function formatTemplateStudioLabel(studioType: TemplateStudioType): string {
-  switch (studioType) {
-    case 'AFFINITY_PHOTO':
-      return 'Affinity Photo';
-    case 'AFFINITY_DESIGNER':
-      return 'Affinity Designer';
-    case 'AFFINITY_PUBLISHER':
-      return 'Affinity Publisher';
-    case 'AFFINITY_STUDIO':
-      return 'Affinity Studio';
-  }
-}
-
-export function formatTemplateFormatLabel(format: TemplateFileFormat): string {
-  switch (format) {
-    case 'PSD':
-      return 'PSD';
-    case 'AF':
-      return '.af';
-    case 'AFPHOTO':
-      return '.afphoto';
-    case 'AFDESIGN':
-      return '.afdesign';
-    case 'AFPUB':
-      return '.afpub';
-  }
-}
-
-export function getTemplateInspectionMeta(status: TemplateInspectionStatus): {
-  label: string;
-  tone: StatusTone;
-} {
-  switch (status) {
-    case 'INSPECTED':
-      return { label: 'Inspected', tone: 'success' };
-    case 'MANUAL_REQUIRED':
-      return { label: 'Manual Mapping', tone: 'warning' };
-    case 'PENDING':
-      return { label: 'Pending Inspection', tone: 'neutral' };
-    case 'FAILED':
-      return { label: 'Inspection Failed', tone: 'error' };
-  }
 }
 
 export interface TransitionActionMeta {
@@ -705,15 +585,6 @@ export function describeDesignApiError(
         message:
           error.message ||
           'This birthday preparation is already linked to another design job.',
-        code,
-      };
-    }
-    if (code === 'TEMPLATE_LOCKED_BY_ACTIVE_DISPATCH') {
-      return {
-        title: 'Template locked by active dispatch',
-        message:
-          error.message ||
-          'An active Windows Creative Agent dispatch locks this job’s template until completed or cancelled.',
         code,
       };
     }

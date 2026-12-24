@@ -6,17 +6,19 @@ import { prisma } from '@crelune/database';
 import { EmptyState } from '@crelune/ui';
 import {
   designJobIdParamSchema,
-  type DesignCategory,
+  resolveCelebrationDateForYear,
   type DesignJobDetail,
 } from '@crelune/shared';
 import { SessionRevokedNotice } from '@/components/auth/SessionRevokedNotice';
 import { DesignJobDetailClient } from '@/components/designs/DesignJobDetailClient';
 import { resolveAuthenticatedOwner } from '@/lib/auth/owner-guard';
+import { loadOwnerBirthdayPreferences } from '@/lib/birthdays/birthday-preferences';
+import { listCaptionTemplates } from '@/lib/captions/caption-template-service';
+import { listDesignJobExports } from '@/lib/designs/design-export-service';
 import {
   DesignJobNotFoundError,
   getDesignJobById,
 } from '@/lib/designs/design-job-service';
-import { getDesignJobPreparationSnapshot } from '@/lib/designs/job-preparation-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +38,6 @@ export default async function DesignJobDetailPage({
   }
 
   const organisationId = auth.owner.profile.organisationId;
-  const userId = auth.owner.profile.id;
   const { id: rawId } = await params;
   const parsedId = designJobIdParamSchema.safeParse(rawId);
 
@@ -71,60 +72,55 @@ export default async function DesignJobDetailPage({
     );
   }
 
-  const [memberOptions, templateRows, initialPreparation] = await Promise.all([
-    prisma.member.findMany({
-      where: {
-        organisationId,
-        archivedAt: null,
-      },
-      orderBy: [{ fullName: 'asc' }],
-      select: {
-        id: true,
-        fullName: true,
-        preferredName: true,
-      },
-    }),
-    prisma.template.findMany({
-      where: {
-        organisationId,
-        OR: [
-          { isActive: true, archivedAt: null, versions: { some: {} } },
-          ...(job.templateId ? [{ id: job.templateId }] : []),
-        ],
-      },
-      orderBy: [{ name: 'asc' }],
-      select: {
-        id: true,
-        name: true,
-        category: true,
-        activeVersionId: true,
-        versions: {
-          orderBy: { versionNumber: 'desc' },
-          select: {
-            id: true,
-            versionNumber: true,
-            format: true,
-          },
+  const [memberOptions, initialExports, initialCaptionTemplates, memberBirthdayRow, ownerPrefs] =
+    await Promise.all([
+      prisma.member.findMany({
+        where: {
+          organisationId,
+          archivedAt: null,
         },
-      },
-    }),
-    getDesignJobPreparationSnapshot({ userId, organisationId }, job.id),
-  ]);
+        orderBy: [{ fullName: 'asc' }],
+        select: {
+          id: true,
+          fullName: true,
+          preferredName: true,
+        },
+      }),
+      listDesignJobExports(organisationId, job.id),
+      listCaptionTemplates(organisationId),
+      job.memberId && job.category === 'BIRTHDAY_FLYER'
+        ? prisma.member.findFirst({
+            where: { id: job.memberId, organisationId },
+            select: { birthMonth: true, birthDay: true },
+          })
+        : Promise.resolve(null),
+      job.memberId && job.category === 'BIRTHDAY_FLYER'
+        ? loadOwnerBirthdayPreferences(prisma, auth.owner.profile.id)
+        : Promise.resolve(null),
+    ]);
 
-  const templateOptions = templateRows.map((tpl) => ({
-    id: tpl.id,
-    name: tpl.name,
-    category: tpl.category as DesignCategory,
-    activeVersionId: tpl.activeVersionId,
-    versions: tpl.versions,
-  }));
+  let birthdayDateIso: string | null = null;
+  if (
+    memberBirthdayRow?.birthMonth &&
+    memberBirthdayRow?.birthDay &&
+    job.birthdayTargetYear
+  ) {
+    const resolved = resolveCelebrationDateForYear(
+      memberBirthdayRow.birthMonth,
+      memberBirthdayRow.birthDay,
+      job.birthdayTargetYear,
+      ownerPrefs?.leapDayPolicy ?? 'FEB_28'
+    );
+    birthdayDateIso = resolved.isoDate;
+  }
 
   return (
     <DesignJobDetailClient
       initialJob={job}
       memberOptions={memberOptions}
-      templateOptions={templateOptions}
-      initialPreparation={initialPreparation}
+      initialExports={initialExports}
+      initialCaptionTemplates={initialCaptionTemplates}
+      birthdayDateIso={birthdayDateIso}
     />
   );
 }

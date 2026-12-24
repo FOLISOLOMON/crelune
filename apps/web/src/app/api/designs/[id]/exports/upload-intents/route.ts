@@ -10,7 +10,7 @@ import {
   handleDesignRouteError,
   parseDesignJobIdOrError,
 } from '@/lib/designs/design-http';
-import { createExportDeliverableUploadIntent } from '@/lib/designs/job-preparation-service';
+import { createExportDeliverableUploadIntent } from '@/lib/designs/design-export-service';
 
 export async function POST(
   request: Request,

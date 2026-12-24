@@ -18,11 +18,9 @@ import {
   DESIGN_PRIORITY_LABELS,
   type CreateDesignJobInput,
   type DesignCategory,
-  type DesignJobTemplateBindingSummary,
   type DesignPriority,
   type LinkedMemberSummary,
   type MemberDirectoryItem,
-  type TemplateSummary,
   type UpdateDesignJobInput,
 } from '@crelune/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -31,7 +29,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Layers,
   Users,
   X,
 } from 'lucide-react-native';
@@ -51,8 +48,6 @@ import { TextField } from '@/components/ui/TextField';
 import {
   areDesignJobFormValuesEqual,
   describeDesignApiError,
-  formatTemplateFormatLabel,
-  formatTemplateStudioLabel,
   validateAndBuildCreatePayload,
   validateAndBuildUpdatePayload,
   type DescribedDesignError,
@@ -67,7 +62,6 @@ export interface DesignJobFormProps {
   mode: 'create' | 'edit';
   initialValues: DesignJobFormValues;
   initialLinkedMember?: LinkedMemberSummary | null;
-  initialTemplateBinding?: DesignJobTemplateBindingSummary | null;
   submitLabel: string;
   isSubmitting: boolean;
   serverError: DescribedDesignError | null;
@@ -92,13 +86,6 @@ const DIMENSION_PRESETS = [
   'A4',
 ] as const;
 
-interface SelectedTemplateInfo {
-  id: string;
-  versionId: string | null;
-  name: string;
-  subtitle?: string;
-}
-
 const INITIAL_STATUS_OPTIONS: readonly {
   value: 'DRAFT' | 'PENDING';
   label: string;
@@ -111,7 +98,6 @@ export function DesignJobForm({
   mode,
   initialValues,
   initialLinkedMember = null,
-  initialTemplateBinding = null,
   submitLabel,
   isSubmitting,
   serverError,
@@ -131,32 +117,12 @@ export function DesignJobForm({
       'id' | 'fullName' | 'preferredName' | 'hasPhoto' | 'photoUpdatedAt'
     > | null
   >(initialLinkedMember);
-  const [selectedTemplate, setSelectedTemplate] =
-    useState<SelectedTemplateInfo | null>(
-      initialTemplateBinding
-        ? {
-            id: initialTemplateBinding.templateId,
-            versionId: initialTemplateBinding.templateVersionId,
-            name: initialTemplateBinding.templateName,
-            subtitle: `v${initialTemplateBinding.versionNumber} · ${formatTemplateFormatLabel(
-              initialTemplateBinding.format
-            )} · ${formatTemplateStudioLabel(
-              initialTemplateBinding.templateStudioType
-            )}`,
-          }
-        : null
-    );
   const [fieldErrors, setFieldErrors] = useState<DesignJobFieldErrors>({});
   const [memberModalVisible, setMemberModalVisible] = useState(false);
   const [memberSearch, setMemberSearch] = useState('');
-  const [templateModalVisible, setTemplateModalVisible] = useState(false);
-  const [templateSearch, setTemplateSearch] = useState('');
   const [showManualDueDate, setShowManualDueDate] = useState(false);
   const [showOptionalNotes, setShowOptionalNotes] = useState(
-    Boolean(
-      initialValues.preferredTemplateNote.trim() ||
-        initialValues.referenceNotes.trim()
-    )
+    Boolean(initialValues.referenceNotes.trim())
   );
 
   const isDirty = useMemo(
@@ -201,64 +167,6 @@ export function DesignJobForm({
       return full.includes(q) || pref.includes(q);
     });
   }, [membersQuery.data, memberSearch]);
-
-  const shouldLoadTemplates =
-    isAuthenticated &&
-    (templateModalVisible ||
-      (Boolean(values.templateId) && !selectedTemplate));
-
-  const templatesQuery = useQuery({
-    queryKey: queryKeys.templates.list({ pageSize: 50 }),
-    // Deliberately omit `includeArchived` (z.coerce.boolean treats "false" as true)
-    queryFn: () => mobileApiClient.fetchTemplates({ pageSize: 50 }),
-    enabled: shouldLoadTemplates,
-  });
-
-  useEffect(() => {
-    if (!values.templateId || selectedTemplate?.id === values.templateId) {
-      return;
-    }
-    const found = templatesQuery.data?.items.find(
-      (t) => t.id === values.templateId
-    );
-    if (found) {
-      setSelectedTemplate({
-        id: found.id,
-        versionId: values.templateVersionId ?? found.activeVersion?.id ?? null,
-        name: found.name,
-        subtitle: found.activeVersion
-          ? `v${found.activeVersion.versionNumber} · ${formatTemplateFormatLabel(
-              found.activeVersion.format
-            )}`
-          : formatTemplateStudioLabel(found.studioType),
-      });
-    }
-  }, [
-    values.templateId,
-    values.templateVersionId,
-    selectedTemplate,
-    templatesQuery.data,
-  ]);
-
-  const filteredTemplates = useMemo(() => {
-    const all = (templatesQuery.data?.items ?? []).filter(
-      (t) => t.isActive && t.archivedAt === null
-    );
-    const q = templateSearch.trim().toLowerCase();
-    const matched = q
-      ? all.filter(
-          (t) =>
-            t.name.toLowerCase().includes(q) ||
-            DESIGN_CATEGORY_LABELS[t.category].toLowerCase().includes(q)
-        )
-      : all;
-    return [...matched].sort((a, b) => {
-      const aMatch = a.category === values.category ? 0 : 1;
-      const bMatch = b.category === values.category ? 0 : 1;
-      if (aMatch !== bMatch) return aMatch - bMatch;
-      return a.name.localeCompare(b.name);
-    });
-  }, [templatesQuery.data, templateSearch, values.category]);
 
   const clearFieldError = (field: keyof DesignJobFormValues | 'form') => {
     setFieldErrors((prev) => {
@@ -313,40 +221,6 @@ export function DesignJobForm({
     updateField('memberId', null);
   };
 
-  const handleSelectTemplate = (template: TemplateSummary) => {
-    const nextVersionId = template.activeVersion?.id ?? null;
-    setSelectedTemplate({
-      id: template.id,
-      versionId: nextVersionId,
-      name: template.name,
-      subtitle: template.activeVersion
-        ? `v${template.activeVersion.versionNumber} · ${formatTemplateFormatLabel(
-            template.activeVersion.format
-          )}`
-        : formatTemplateStudioLabel(template.studioType),
-    });
-    setValues((prev) => ({
-      ...prev,
-      templateId: template.id,
-      templateVersionId: nextVersionId,
-    }));
-    clearFieldError('templateId');
-    clearFieldError('templateVersionId');
-    setTemplateModalVisible(false);
-    setTemplateSearch('');
-  };
-
-  const handleClearTemplate = () => {
-    setSelectedTemplate(null);
-    setValues((prev) => ({
-      ...prev,
-      templateId: null,
-      templateVersionId: null,
-    }));
-    clearFieldError('templateId');
-    clearFieldError('templateVersionId');
-  };
-
   const handleSubmit = () => {
     if (!isOnline || isSubmitting) {
       return;
@@ -376,8 +250,7 @@ export function DesignJobForm({
   const isBirthdayFlyer = values.category === 'BIRTHDAY_FLYER';
   const serverBannerTone =
     serverError?.code === 'DUPLICATE_BIRTHDAY_DESIGN_JOB' ||
-    serverError?.code === 'BIRTHDAY_PREP_ALREADY_LINKED' ||
-    serverError?.code === 'TEMPLATE_LOCKED_BY_ACTIVE_DISPATCH'
+    serverError?.code === 'BIRTHDAY_PREP_ALREADY_LINKED'
       ? 'warning'
       : 'error';
 
@@ -385,12 +258,6 @@ export function DesignJobForm({
     ? selectedMember.preferredName || selectedMember.fullName
     : values.memberId
       ? `Selected member (${values.memberId})`
-      : null;
-
-  const templateDisplayName = selectedTemplate
-    ? selectedTemplate.name
-    : values.templateId
-      ? `Selected template (${values.templateId})`
       : null;
 
   return (
@@ -731,67 +598,8 @@ export function DesignJobForm({
         {/* Specifications & Notes */}
         <SurfaceCard style={styles.sectionCard}>
           <Text accessibilityRole="header" style={typography.sectionTitle}>
-            Template & Specifications
+            Specifications & Notes
           </Text>
-
-          <FormField
-            label="Registered Template"
-            error={fieldErrors.templateId ?? fieldErrors.templateVersionId}
-            helperText="Optional. Pin an active Affinity or PSD master from your studio catalog."
-          >
-            <View style={styles.memberTriggerRow}>
-              <Pressable
-                testID="design-form-template-picker-button"
-                accessibilityRole="button"
-                accessibilityLabel={
-                  templateDisplayName
-                    ? `Registered template: ${templateDisplayName}. Tap to change.`
-                    : 'Choose registered template (optional)'
-                }
-                disabled={isSubmitting}
-                onPress={() => setTemplateModalVisible(true)}
-                style={({ pressed }) => [
-                  styles.memberTrigger,
-                  Boolean(
-                    fieldErrors.templateId || fieldErrors.templateVersionId
-                  ) && styles.errorBorder,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Layers size={18} color={colors.primary.DEFAULT} />
-                <View style={styles.flex}>
-                  <Text
-                    style={[
-                      styles.memberTriggerText,
-                      !templateDisplayName && styles.placeholderText,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {templateDisplayName ??
-                      'No registered template — use custom note'}
-                  </Text>
-                  {selectedTemplate?.subtitle ? (
-                    <Text style={typography.caption} numberOfLines={1}>
-                      {selectedTemplate.subtitle}
-                    </Text>
-                  ) : null}
-                </View>
-                <ChevronRight size={18} color={colors.text.secondary} />
-              </Pressable>
-
-              {values.templateId && !isSubmitting ? (
-                <Pressable
-                  testID="design-form-template-clear"
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear registered template"
-                  onPress={handleClearTemplate}
-                  style={styles.clearIconBtn}
-                >
-                  <X size={16} color={colors.text.secondary} />
-                </Pressable>
-              ) : null}
-            </View>
-          </FormField>
 
           <View style={styles.presetFieldGroup}>
             <TextField
@@ -906,16 +714,16 @@ export function DesignJobForm({
             accessibilityRole="button"
             accessibilityLabel={
               showOptionalNotes
-                ? 'Hide optional template and reference notes'
-                : 'Show optional template and reference notes'
+                ? 'Hide optional reference notes'
+                : 'Show optional reference notes'
             }
             onPress={() => setShowOptionalNotes((prev) => !prev)}
             style={styles.optionalNotesToggle}
           >
             <Text style={styles.manualDateToggleText}>
               {showOptionalNotes
-                ? 'Hide reference & template notes'
-                : 'Add reference or custom template note (optional)'}
+                ? 'Hide reference notes'
+                : 'Add reference notes (optional)'}
             </Text>
             {showOptionalNotes ? (
               <ChevronUp size={16} color={colors.primary.DEFAULT} />
@@ -926,20 +734,6 @@ export function DesignJobForm({
 
           {showOptionalNotes ? (
             <View style={styles.optionalNotesStack}>
-              <TextField
-                testID="design-form-preferred-template"
-                label="Preferred Template Note"
-                value={values.preferredTemplateNote}
-                onChangeText={(text) =>
-                  updateField('preferredTemplateNote', text)
-                }
-                placeholder="e.g. Violet Celebration Flyer"
-                helperText="Optional note when no registered template is selected."
-                maxLength={120}
-                error={fieldErrors.preferredTemplateNote}
-                editable={!isSubmitting}
-              />
-
               <TextField
                 testID="design-form-reference-notes"
                 label="Reference Notes"
@@ -1111,143 +905,6 @@ export function DesignJobForm({
                 />
               </View>
             ) : null}
-          </SafeAreaView>
-        </View>
-      </Modal>
-
-      {/* Registered Template Picker Modal */}
-      <Modal
-        visible={templateModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setTemplateModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close template picker"
-            style={StyleSheet.absoluteFill}
-            onPress={() => setTemplateModalVisible(false)}
-          />
-          <SafeAreaView
-            testID="design-form-template-picker-modal"
-            style={styles.modalSheet}
-            edges={['bottom']}
-          >
-            <View style={styles.dragHandle} />
-            <View style={styles.modalHeader}>
-              <Text accessibilityRole="header" style={typography.title}>
-                Select Registered Template
-              </Text>
-              <Pressable
-                testID="design-template-picker-close"
-                accessibilityRole="button"
-                accessibilityLabel="Close template picker"
-                onPress={() => setTemplateModalVisible(false)}
-                style={styles.modalCloseBtn}
-              >
-                <X size={18} color={colors.text.primary} />
-              </Pressable>
-            </View>
-
-            <View style={styles.modalSearchWrap}>
-              <SearchInput
-                testID="design-template-picker-search"
-                value={templateSearch}
-                onChangeText={setTemplateSearch}
-                placeholder="Search active studio templates…"
-                accessibilityLabel="Search active studio templates"
-              />
-            </View>
-
-            {templatesQuery.isPending ? (
-              <View style={styles.modalCentered}>
-                <ActivityIndicator size="small" color={colors.primary.DEFAULT} />
-                <Text style={typography.secondary}>Loading studio templates…</Text>
-              </View>
-            ) : templatesQuery.isError ? (
-              <View style={styles.modalErrorWrap}>
-                <StatusBanner
-                  tone="error"
-                  title="Unable to load templates"
-                  message={
-                    describeDesignApiError(
-                      templatesQuery.error,
-                      'Could not load registered templates.',
-                      isOnline
-                    ).message
-                  }
-                  actionLabel="Retry"
-                  onAction={() => {
-                    void templatesQuery.refetch();
-                  }}
-                />
-              </View>
-            ) : (
-              <FlatList
-                testID="design-template-picker-list"
-                data={filteredTemplates}
-                keyExtractor={(item) => item.id}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.modalListContent}
-                ListEmptyComponent={
-                  <EmptyState
-                    icon={<Layers size={22} color={colors.primary.DEFAULT} />}
-                    title="No matching active templates"
-                    description={
-                      templateSearch.trim()
-                        ? 'Try a different template name or clear the search.'
-                        : 'Register active Affinity or PSD templates in CRELUNE Web first.'
-                    }
-                  />
-                }
-                renderItem={({ item, index }) => {
-                  const isSelected = values.templateId === item.id;
-                  const ver = item.activeVersion;
-                  const specs = ver
-                    ? `v${ver.versionNumber} · ${formatTemplateFormatLabel(
-                        ver.format
-                      )}${
-                        ver.widthPx && ver.heightPx
-                          ? ` · ${ver.widthPx}×${ver.heightPx}`
-                          : ''
-                      }`
-                    : formatTemplateStudioLabel(item.studioType);
-                  return (
-                    <ListRow
-                      testID={`design-template-option-${item.id}`}
-                      title={item.name}
-                      subtitle={`${DESIGN_CATEGORY_LABELS[item.category]} · ${specs}`}
-                      showDivider={index > 0}
-                      leading={
-                        <View style={styles.templateOptionBadge}>
-                          <Layers size={18} strokeWidth={1.75} color={colors.text.primary} />
-                        </View>
-                      }
-                      trailing={
-                        isSelected ? (
-                          <Check size={18} color={colors.primary.DEFAULT} />
-                        ) : null
-                      }
-                      onPress={() => handleSelectTemplate(item)}
-                    />
-                  );
-                }}
-              />
-            )}
-
-            <View style={styles.modalFooter}>
-              <PrimaryButton
-                testID="design-template-picker-clear"
-                label="No registered template — use custom note"
-                variant="secondary"
-                fullWidth
-                onPress={() => {
-                  handleClearTemplate();
-                  setTemplateModalVisible(false);
-                }}
-              />
-            </View>
           </SafeAreaView>
         </View>
       </Modal>

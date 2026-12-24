@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.6.0] - 2026-12-24
+
+### Designer Workflow Upgrades (Web, Mobile, API & Shared)
+- **Batch Birthday Prep & Missing-Photo Alerts**:
+  - Added `missingPhotoUpcomingCount` (next 30 days) and idempotent `batchCreateBirthdayFlyers` (`POST /api/birthdays/batch-create-flyers`) in [`birthday-overview-service.ts`](file:///d:/Projects/Crelune/apps/web/src/lib/birthdays/birthday-overview-service.ts), with weekday-inclusive civil date formatting (`formatCivilDateWithWeekday`) in [`birthday-date.ts`](file:///d:/Projects/Crelune/packages/shared/src/domain/birthday-date.ts).
+  - Web: Added **Batch Create Flyers**, missing-photo warning banner with **Missing Photo Only** filter, amber **No photo · Upload Photo** link on [`BirthdayOperationsClient.tsx`](file:///d:/Projects/Crelune/apps/web/src/components/birthdays/BirthdayOperationsClient.tsx), and missing-photo notice on Dashboard [`page.tsx`](file:///d:/Projects/Crelune/apps/web/src/app/(dashboard)/page.tsx).
+  - Mobile: Added `missingPhotoUpcomingCount` banner, **Batch Flyers** action button on [`calendar.tsx`](file:///d:/Projects/Crelune/apps/mobile/app/(tabs)/calendar.tsx), and **No photo** warning chip on [`BirthdayMemberCard.tsx`](file:///d:/Projects/Crelune/apps/mobile/src/features/calendar/BirthdayMemberCard.tsx).
+- **1-Click Designer Copy Pack, Reusable Post Captions & Mobile Share**:
+  - Added `CaptionTemplateCategory` enum and `CaptionTemplate` model (`caption_templates`) in [`schema.prisma`](file:///d:/Projects/Crelune/packages/database/prisma/schema.prisma) (synced to Neon `development`), shared safe placeholder renderer & starter templates in [`caption-template.ts`](file:///d:/Projects/Crelune/packages/shared/src/domain/caption-template.ts), and owner-guarded CRUD routes `/api/caption-templates` & `/api/caption-templates/[id]`.
+  - Web: Added [`CaptionTemplatesCard.tsx`](file:///d:/Projects/Crelune/apps/web/src/components/settings/CaptionTemplatesCard.tsx) in Settings and [`DesignerCopyPackCard.tsx`](file:///d:/Projects/Crelune/apps/web/src/components/designs/DesignerCopyPackCard.tsx) on Design Job Detail (1-click copy for member name, event details, required copy, rendered post captions, and private member photo download or upload prompt).
+  - Mobile: Added `sharePrivateExport` in [`file-system.ts`](file:///d:/Projects/Crelune/apps/mobile/src/platform/file-system.ts) (cache-isolated download + OS share sheet with caption) and **Share Flyer** button on [`DesignExportsSection.tsx`](file:///d:/Projects/Crelune/apps/mobile/src/features/designs/DesignExportsSection.tsx) with an explicit post-share **Mark as Published?** confirmation dialog (never auto-publishes; gated via `canTransitionDesignJobStatus(jobStatus, 'PUBLISHED')`).
+- **Visual Flyer Gallery & Multi-Size Variant Labels**:
+  - Added `variantLabel`, `revisionNote`, and `isFinal` on `ExportRecord` (`EXPORT_VARIANT_PRESETS`), `PATCH /api/designs/[id]/exports/[exportId]`, and `GET /api/designs/gallery` in [`design-export-service.ts`](file:///d:/Projects/Crelune/apps/web/src/lib/designs/design-export-service.ts).
+  - Web: Added optional Size/Channel selector, Revision Note, **Mark Final** toggle, and badges in [`DesignExportsPanel.tsx`](file:///d:/Projects/Crelune/apps/web/src/components/designs/DesignExportsPanel.tsx); added **Gallery** view mode in [`DesignJobsClient.tsx`](file:///d:/Projects/Crelune/apps/web/src/components/designs/DesignJobsClient.tsx) via [`FlyerGalleryGrid.tsx`](file:///d:/Projects/Crelune/apps/web/src/components/designs/FlyerGalleryGrid.tsx); added **Previous Flyers** strip on [`MemberProfileClient.tsx`](file:///d:/Projects/Crelune/apps/web/src/components/members/MemberProfileClient.tsx).
+  - Mobile: Added variant/Final badges and revision notes on `DesignExportsSection.tsx`, plus a **Jobs | Gallery** mode toggle on [`designs.tsx`](file:///d:/Projects/Crelune/apps/mobile/app/(tabs)/designs.tsx) rendering memory-cached `AuthenticatedImage` thumbnails.
+
+---
+
+## [0.5.0] - 2026-12-24
+
+### Refocused Scope: Church Birthday, Events & Flyer Management (ADR 017)
+- **Removed** `apps/agent` (`@crelune/agent`), `CREATIVE_AGENT_API_KEY`, `.agents/skills/crelune-affinity-integration/`, `docs/affinity/`, and `packages/database/prisma/sql/milestone_5_1_1_integrity.sql`.
+- **Removed** `Template`, `TemplateVersion`, `TemplateFieldMapping`, `CreativeAgent`, and `CreativeJobDispatch` models and obsolete enums from `packages/database/prisma/schema.prisma`, plus `templateId`, `templateVersionId`, and `preferredTemplateNote` from `DesignJob`.
+- **Removed** template, agent, dispatch, and job-preparation API routes, UI pages (`/templates`, `/assets`), and Stage 5 PG integration tests on Web and Mobile.
+- **Removed** the unfinished Asset Library placeholder (`ASSETS` route/nav item, `/assets` page, and mobile roadmap cards) and unused `RoadmapModuleScreen` / `RoadmapNoticeCard` components.
+- **Extracted & Preserved** clean finished-flyer upload flow (`domain/flyer-export.ts`, `schemas/flyer-export.ts`, `design-export-service.ts`, `DesignExportsPanel.tsx`, and `GET /api/designs/[id]/exports`) so completed **PNG, JPEG, and PDF** flyers can be uploaded manually, previewed privately on Web and Mobile, and approved for publishing explicitly.
+- **Preserved** Events & Programmes (`Event`, `EventMaterial`, `EventReminder`) across DB, API, Web, and Mobile, and promoted its navigation entry to live status.
+
+---
+
 ## [0.4.1] - 2026-11-11
 
 ### Critical Correction Cycle: Birthday Engine & Design Job Integrity

@@ -86,7 +86,7 @@ export async function invalidateAfterDesignMutation(
       ? [
           qc.invalidateQueries({ queryKey: queryKeys.designs.detail(designId) }),
           qc.invalidateQueries({
-            queryKey: queryKeys.designs.preparation(designId),
+            queryKey: queryKeys.designs.exports(designId),
           }),
         ]
       : []),
@@ -104,7 +104,7 @@ export async function invalidateAfterExportApprovalMutation(
 ): Promise<void> {
   await Promise.all([
     qc.invalidateQueries({
-      queryKey: queryKeys.designs.preparation(designId),
+      queryKey: queryKeys.designs.exports(designId),
       refetchType: 'inactive',
     }),
     qc.invalidateQueries({
@@ -112,6 +112,7 @@ export async function invalidateAfterExportApprovalMutation(
       refetchType: 'inactive',
     }),
     qc.invalidateQueries({ queryKey: queryKeys.designs.lists() }),
+    qc.invalidateQueries({ queryKey: ['designs', 'gallery'] }),
     qc.invalidateQueries({ queryKey: queryKeys.dashboard }),
   ]);
 }

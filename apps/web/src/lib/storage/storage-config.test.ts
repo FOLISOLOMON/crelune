@@ -6,14 +6,8 @@ import {
   APPROVED_DEV_STORAGE_TARGET,
   assertKeyMatchesExportDeliverableScope,
   assertKeyMatchesMemberScope,
-  assertKeyMatchesTemplateMasterScope,
-  assertKeyMatchesTemplatePreviewScope,
-  assertKeyMatchesWorkingAssetScope,
   buildExportDeliverableObjectKey,
   buildMemberPhotoObjectKey,
-  buildTemplateMasterObjectKey,
-  buildTemplatePreviewObjectKey,
-  buildWorkingAssetObjectKey,
   getCreativeObjectStorageConfig,
   getObjectStorageConfig,
   StorageConfigError,
@@ -502,73 +496,7 @@ describe('Object Storage Configuration & Exact Runtime Allowlist', () => {
     ).toThrow(StorageConfigError);
   });
 
-  it('enforces environment, organisation, and namespace key boundaries across templates, working assets, and exports', () => {
-    const masterKey = buildTemplateMasterObjectKey({
-      envPrefix: 'development',
-      organisationId: 'org_1',
-      templateId: 'tpl_1',
-      versionNumber: 2,
-      extension: 'psd',
-      objectId: 'obj_master_1',
-    });
-    expect(masterKey).toBe(
-      'development/organisations/org_1/templates/tpl_1/versions/v2/obj_master_1.psd'
-    );
-    expect(() =>
-      assertKeyMatchesTemplateMasterScope(masterKey, {
-        envPrefix: 'development',
-        organisationId: 'org_1',
-        templateId: 'tpl_1',
-        versionNumber: 2,
-      })
-    ).not.toThrow();
-    expect(() =>
-      assertKeyMatchesTemplateMasterScope(masterKey, {
-        envPrefix: 'development',
-        organisationId: 'org_1',
-        templateId: 'tpl_1',
-        versionNumber: 1,
-      })
-    ).toThrow(StorageKeyViolationError);
-
-    const previewKey = buildTemplatePreviewObjectKey({
-      envPrefix: 'development',
-      organisationId: 'org_1',
-      templateId: 'tpl_1',
-      versionNumber: 2,
-      extension: 'webp',
-      objectId: 'obj_prev_1',
-    });
-    expect(previewKey).toBe(
-      'development/organisations/org_1/templates/tpl_1/previews/v2/obj_prev_1.webp'
-    );
-    expect(() =>
-      assertKeyMatchesTemplatePreviewScope(previewKey, {
-        envPrefix: 'development',
-        organisationId: 'org_1',
-        templateId: 'tpl_1',
-        versionNumber: 2,
-      })
-    ).not.toThrow();
-
-    const workingKey = buildWorkingAssetObjectKey({
-      envPrefix: 'development',
-      organisationId: 'org_1',
-      scopeId: 'disp_1',
-      extension: 'afphoto',
-      objectId: 'obj_work_1',
-    });
-    expect(workingKey).toBe(
-      'development/organisations/org_1/working_assets/disp_1/obj_work_1.afphoto'
-    );
-    expect(() =>
-      assertKeyMatchesWorkingAssetScope(workingKey, {
-        envPrefix: 'development',
-        organisationId: 'org_1',
-        scopeId: 'disp_1',
-      })
-    ).not.toThrow();
-
+  it('enforces environment, organisation, and namespace key boundaries for finished flyer exports', () => {
     const exportKey = buildExportDeliverableObjectKey({
       envPrefix: 'development',
       organisationId: 'org_1',
@@ -587,23 +515,22 @@ describe('Object Storage Configuration & Exact Runtime Allowlist', () => {
       })
     ).not.toThrow();
 
-    // Cross-namespace and path-traversal checks
+    // Cross-job, cross-org, and path-traversal checks
     expect(() =>
-      assertKeyMatchesExportDeliverableScope(workingKey, {
+      assertKeyMatchesExportDeliverableScope(exportKey, {
         envPrefix: 'development',
         organisationId: 'org_1',
-        designJobId: 'job_1',
+        designJobId: 'job_2',
       })
     ).toThrow(StorageKeyViolationError);
 
     expect(() =>
-      assertKeyMatchesTemplateMasterScope(
-        'development/organisations/org_1/templates/tpl_1/versions/v2/../v1/obj.psd',
+      assertKeyMatchesExportDeliverableScope(
+        'development/organisations/org_1/exports/jobs/job_1/../job_2/obj.pdf',
         {
           envPrefix: 'development',
           organisationId: 'org_1',
-          templateId: 'tpl_1',
-          versionNumber: 2,
+          designJobId: 'job_1',
         }
       )
     ).toThrow(StorageKeyViolationError);

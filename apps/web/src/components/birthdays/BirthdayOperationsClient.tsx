@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
+  AlertTriangle,
   Cake,
   Calendar as CalendarIcon,
   CheckCircle2,
@@ -12,6 +13,7 @@ import {
   ChevronRight,
   Clock,
   Info,
+  Layers,
   Palette,
   RefreshCw,
   Search,
@@ -33,19 +35,20 @@ import {
   BIRTHDAY_PREP_STATUSES,
   BIRTHDAY_PREP_STATUS_LABELS,
   DESIGN_JOB_STATUS_LABELS,
+  formatCivilDateWithWeekday,
   type BirthdayCalendarMemberItem,
   type BirthdayOverviewResponse,
   type BirthdayPrepStatus,
   type DesignJobDetail,
 } from '@crelune/shared';
 import {
+  batchCreateBirthdayFlyersRequest,
   BirthdayApiError,
   fetchBirthdayOverview,
   syncBirthdaysRequest,
   updateBirthdayPrepStatusRequest,
 } from '@/lib/birthdays/birthday-api-client';
 import {
-  formatCivilIsoDisplay,
   getBirthdayPrepBadgeVariant,
   getDesignStatusBadgeVariant,
   type DesignJobFormValues,
@@ -120,6 +123,8 @@ export function BirthdayOperationsClient({
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isBatchCreating, setIsBatchCreating] = useState(false);
+  const [missingPhotoOnly, setMissingPhotoOnly] = useState(false);
   const [busyPrepMemberKey, setBusyPrepMemberKey] = useState<string | null>(
     null
   );
@@ -224,6 +229,50 @@ export function BirthdayOperationsClient({
     }
   };
 
+  const handleBatchCreateFlyers = async () => {
+    if (isBatchCreating) return;
+    setIsBatchCreating(true);
+    setErrorMessage(null);
+    setStatusBanner(null);
+
+    const isMonthScope = activeTab === 'monthList' || activeTab === 'calendar';
+
+    try {
+      const result = await batchCreateBirthdayFlyersRequest(
+        isMonthScope
+          ? {
+              scope: 'month',
+              month: selectedMonth,
+              year: selectedYear,
+              priority: 'NORMAL',
+              initialStatus: 'PENDING',
+            }
+          : {
+              scope: 'upcoming30d',
+              priority: 'NORMAL',
+              initialStatus: 'PENDING',
+            }
+      );
+      await reloadOverview();
+      router.refresh();
+      const missingNote =
+        result.missingPhotoCount > 0
+          ? ` ${result.missingPhotoCount} missing photo(s) to upload.`
+          : '';
+      setStatusBanner(
+        `Batch prep complete: ${result.createdCount} flyer job(s) created, ${result.skippedExistingCount} already existed.${missingNote}`
+      );
+    } catch (error) {
+      setErrorMessage(
+        error instanceof BirthdayApiError
+          ? error.message
+          : 'Unable to batch-create birthday flyer jobs.'
+      );
+    } finally {
+      setIsBatchCreating(false);
+    }
+  };
+
   const handlePrepStatusChange = async (
     item: BirthdayCalendarMemberItem,
     nextStatus: BirthdayPrepStatus
@@ -288,8 +337,13 @@ export function BirthdayOperationsClient({
     monthList: overview.monthEntries,
   };
 
-  const visibleList =
+  const rawVisibleList =
     activeTab === 'calendar' ? overview.monthEntries : tabItems[activeTab];
+  const visibleList = missingPhotoOnly
+    ? rawVisibleList.filter((item) => !item.hasPhoto)
+    : rawVisibleList;
+  const missingPhotoUpcomingCount =
+    overview.counts.missingPhotoUpcomingCount ?? 0;
 
   const daysInMonth = getDaysInCivilMonth(selectedYear, selectedMonth);
   const firstWeekday = getFirstWeekdayInCivilMonth(selectedYear, selectedMonth);
@@ -324,18 +378,52 @@ export function BirthdayOperationsClient({
           </Badge>
         }
         actions={
-          <Button
-            type="button"
-            variant="secondary"
-            isLoading={isSyncing}
-            disabled={isSyncing}
-            onClick={handleSyncReminders}
-          >
-            <RefreshCw className="h-4 w-4" />
-            Sync Reminders Now
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="primary"
+              isLoading={isBatchCreating}
+              disabled={isBatchCreating}
+              onClick={handleBatchCreateFlyers}
+            >
+              <Layers className="h-4 w-4" />
+              Batch Create Flyers
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              isLoading={isSyncing}
+              disabled={isSyncing}
+              onClick={handleSyncReminders}
+            >
+              <RefreshCw className="h-4 w-4" />
+              Sync Reminders Now
+            </Button>
+          </div>
         }
       />
+
+      {missingPhotoUpcomingCount > 0 && (
+        <div
+          role="alert"
+          className="flex flex-col gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span className="inline-flex items-center gap-2 font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#D97706]" />
+            {missingPhotoUpcomingCount} upcoming birthday member
+            {missingPhotoUpcomingCount === 1 ? ' is' : 's are'} missing a
+            photo (next 30 days). Upload photos early so flyers aren&apos;t delayed.
+          </span>
+          <Button
+            type="button"
+            variant={missingPhotoOnly ? 'primary' : 'outline'}
+            size="sm"
+            onClick={() => setMissingPhotoOnly((prev) => !prev)}
+          >
+            {missingPhotoOnly ? 'Show All Members' : 'Missing Photo Only'}
+          </Button>
+        </div>
+      )}
 
       {/* Explicit Scheduler Honesty Disclosure */}
       <div className="flex items-start gap-2.5 rounded-xl border border-[#D3CAEC] bg-[#EFEBF8]/50 px-4 py-3 text-xs text-[#24212B]">
@@ -689,11 +777,20 @@ export function BirthdayOperationsClient({
                             Leap-day adjusted
                           </Badge>
                         )}
+                        {!item.hasPhoto && (
+                          <Link
+                            href={`/members/${item.memberId}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-medium text-[#92400E] hover:bg-[#FEF3C7]"
+                          >
+                            <AlertTriangle className="h-3 w-3" />
+                            No photo · Upload Photo
+                          </Link>
+                        )}
                       </div>
                       <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#77727F]">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5" />
-                          Celebrated {formatCivilIsoDisplay(item.celebratedDateIso)}
+                          Celebrated {formatCivilDateWithWeekday(item.celebratedDateIso)}
                         </span>
                         {ageTurning !== null ? (
                           <span>· Turning {ageTurning}</span>

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { Monitor, Smartphone } from 'lucide-react-native';
+import { Smartphone } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { CreativeAgentSummary, MobileDeviceSummary } from '@crelune/shared';
+import type { MobileDeviceSummary } from '@crelune/shared';
 import { invalidateAfterDeviceRevokeMutation } from '@/api/cache-invalidation';
 import { queryKeys } from '@/api/query-keys';
 import { mobileApiClient } from '@/auth/runtime';
@@ -14,21 +14,16 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ListSkeleton } from '@/components/ui/SkeletonBlock';
 import { StatusBanner } from '@/components/ui/StatusBanner';
-import { StatusChip } from '@/components/ui/StatusChip';
-import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { TextField } from '@/components/ui/TextField';
 import { DeviceCard } from '@/features/more/DeviceCard';
 import {
   describeOperationalError,
-  formatDateTimeLabel,
-  formatHeartbeatLabel,
   formatMobilePlatformLabel,
 } from '@/features/more/notification-formatters';
 import { useSafeTopEdges } from '@/hooks/useSafeTopEdges';
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetworkStatus } from '@/providers/NetworkProvider';
-import { getDeviceOrAgentStatusMeta } from '@/theme/status-tones';
-import { colors, spacing, typography } from '@/theme/tokens';
+import { colors, spacing } from '@/theme/tokens';
 
 function sortDevices(
   devices: readonly MobileDeviceSummary[],
@@ -40,75 +35,6 @@ function sortDevices(
     if (a.status !== b.status) return a.status === 'ACTIVE' ? -1 : 1;
     return Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt);
   });
-}
-
-function AgentStatusCard({ agent }: { agent: CreativeAgentSummary }) {
-  const statusMeta = getDeviceOrAgentStatusMeta(agent.status);
-  const isActive = agent.status === 'ACTIVE';
-
-  return (
-    <SurfaceCard
-      testID={`agent-card-${agent.id}`}
-      style={[styles.agentCard, !isActive && styles.agentCardRevoked]}
-    >
-      <View style={styles.agentHeaderRow}>
-        <View
-          style={[
-            styles.agentIconWrap,
-            isActive ? styles.agentIconActive : styles.agentIconRevoked,
-          ]}
-        >
-          <Monitor
-            size={20}
-            color={isActive ? colors.primary.DEFAULT : colors.text.muted}
-          />
-        </View>
-        <View style={styles.agentTitleBlock}>
-          <Text style={typography.cardTitle}>{agent.name}</Text>
-          <Text style={typography.caption}>{agent.machineLabel}</Text>
-        </View>
-        <StatusChip
-          testID={`agent-status-chip-${agent.id}`}
-          label={statusMeta.label}
-          tone={statusMeta.tone}
-        />
-      </View>
-
-      <View style={styles.agentMetaGrid}>
-        <View style={styles.agentMetaRow}>
-          <Text style={typography.caption}>Affinity version</Text>
-          <Text style={typography.label}>
-            {agent.affinityVersion ?? 'Not reported'}
-          </Text>
-        </View>
-        <View style={styles.agentMetaRow}>
-          <Text style={typography.caption}>Agent version</Text>
-          <Text style={typography.label}>
-            {agent.agentVersion ?? 'Not reported'}
-          </Text>
-        </View>
-        <View style={styles.agentMetaRow}>
-          <Text style={typography.caption}>Heartbeat</Text>
-          <Text style={typography.secondary}>
-            {formatHeartbeatLabel(agent.lastHeartbeatAt)}
-          </Text>
-        </View>
-        {agent.lastHeartbeatAt ? (
-          <View style={styles.agentMetaRow}>
-            <Text style={typography.caption}>Last reported</Text>
-            <Text style={typography.caption}>
-              {formatDateTimeLabel(agent.lastHeartbeatAt)}
-            </Text>
-          </View>
-        ) : null}
-        {!isActive && agent.revocationReason ? (
-          <Text style={styles.revocationReason}>
-            Revoked: {agent.revocationReason}
-          </Text>
-        ) : null}
-      </View>
-    </SurfaceCard>
-  );
 }
 
 export default function ConnectedDevicesScreen() {
@@ -133,12 +59,6 @@ export default function ConnectedDevicesScreen() {
     enabled: isAuthenticated,
   });
 
-  const agentsQuery = useQuery({
-    queryKey: queryKeys.settings.agents,
-    queryFn: () => mobileApiClient.fetchCreativeAgents(),
-    enabled: isAuthenticated,
-  });
-
   const currentDeviceId = devicesQuery.data?.currentDeviceId ?? null;
   const sortedDevices = useMemo(
     () => sortDevices(devicesQuery.data?.devices ?? [], currentDeviceId),
@@ -149,8 +69,6 @@ export default function ConnectedDevicesScreen() {
     () => sortedDevices.filter((d) => d.status === 'ACTIVE').length,
     [sortedDevices]
   );
-
-  const agents = agentsQuery.data?.agents ?? [];
 
   const revokeMutation = useMutation({
     mutationFn: async (params: {
@@ -206,7 +124,7 @@ export default function ConnectedDevicesScreen() {
     : 'this device';
 
   const handleRefresh = () => {
-    void Promise.all([devicesQuery.refetch(), agentsQuery.refetch()]);
+    void devicesQuery.refetch();
   };
 
   return (
@@ -214,7 +132,7 @@ export default function ConnectedDevicesScreen() {
       <ScreenHeader
         testID="devices-header"
         title="Connected Devices"
-        subtitle="Mobile sessions & studio agent"
+        subtitle="Mobile session security"
         fallbackHref="/(tabs)/more"
       />
 
@@ -223,7 +141,7 @@ export default function ConnectedDevicesScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={devicesQuery.isRefetching || agentsQuery.isRefetching}
+            refreshing={devicesQuery.isRefetching}
             onRefresh={handleRefresh}
             tintColor={colors.primary.DEFAULT}
             colors={[colors.primary.DEFAULT]}
@@ -305,51 +223,6 @@ export default function ConnectedDevicesScreen() {
           )}
         </View>
 
-        {/* Windows Creative Agent Section (Read-Only) */}
-        <View style={styles.sectionBlock}>
-          <SectionHeader
-            title="Windows Creative Agent"
-            meta="Read-only"
-          />
-
-          <StatusBanner
-            testID="agents-readonly-notice"
-            tone="info"
-            message="Windows Creative Agent registration, token rotation, and revocation are managed in CRELUNE Web Settings on your desktop."
-          />
-
-          {agentsQuery.isPending && !agentsQuery.data ? (
-            <ListSkeleton count={1} testID="agents-loading-skeleton" />
-          ) : agentsQuery.isError ? (
-            <StatusBanner
-              testID="agents-error-banner"
-              tone={isOnline ? 'error' : 'warning'}
-              title="Unable to load Windows Creative Agents"
-              message={describeOperationalError(
-                agentsQuery.error,
-                isOnline,
-                'Could not fetch creative agent status right now.'
-              )}
-              actionLabel="Retry"
-              onAction={() => {
-                void agentsQuery.refetch();
-              }}
-            />
-          ) : agents.length === 0 ? (
-            <EmptyState
-              testID="agents-empty-state"
-              icon={<Monitor size={22} color={colors.primary.DEFAULT} />}
-              title="No Windows Creative Agent registered"
-              description="Register your studio Windows workstation in CRELUNE Web Settings to coordinate Affinity template preparation and verified exports."
-            />
-          ) : (
-            <View style={styles.cardList}>
-              {agents.map((agent) => (
-                <AgentStatusCard key={agent.id} agent={agent} />
-              ))}
-            </View>
-          )}
-        </View>
       </ScrollView>
 
       {/* Revoke Device Confirmation Dialog */}

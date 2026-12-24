@@ -8,6 +8,7 @@ import {
   Calendar,
   CheckCircle2,
   Columns3,
+  LayoutGrid,
   LayoutList,
   Palette,
   Plus,
@@ -50,21 +51,20 @@ import { MemberAvatar } from '@/components/members/MemberAvatar';
 import {
   DesignJobModal,
   type DesignMemberOption,
-  type DesignTemplateOption,
 } from './DesignJobModal';
+import { FlyerGalleryGrid } from './FlyerGalleryGrid';
 
 export interface DesignJobsClientProps {
   initialJobs: DesignJobSummary[];
   initialPagination: MemberPaginationMeta;
   initialStatusCounts: Record<DesignJobStatus, number>;
   memberOptions: DesignMemberOption[];
-  templateOptions?: DesignTemplateOption[];
 }
 
 type StatusFilterValue = 'active' | 'all' | DesignJobStatus;
 type CategoryFilterValue = 'ALL' | DesignCategory;
 type PriorityFilterValue = 'ALL' | DesignPriority;
-type ViewMode = 'table' | 'board';
+type ViewMode = 'table' | 'board' | 'gallery';
 
 const BOARD_STATUS_COLUMNS: readonly DesignJobStatus[] = [
   'DRAFT',
@@ -92,7 +92,6 @@ export function DesignJobsClient({
   initialPagination,
   initialStatusCounts,
   memberOptions,
-  templateOptions = [],
 }: DesignJobsClientProps) {
   const searchInputId = useId();
   const statusSelectId = useId();
@@ -483,12 +482,25 @@ export function DesignJobsClient({
                 <Columns3 className="h-3.5 w-3.5" />
                 Board
               </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('gallery')}
+                aria-pressed={viewMode === 'gallery'}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  viewMode === 'gallery'
+                    ? 'bg-white text-[#6541A5] shadow-xs'
+                    : 'text-[#77727F] hover:text-[#24212B]'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Gallery
+              </button>
             </div>
           </div>
         </div>
       </Card>
 
-      {fetchError && (
+      {fetchError && viewMode !== 'gallery' && (
         <div
           role="alert"
           className="flex items-center gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#991B1B]"
@@ -499,7 +511,9 @@ export function DesignJobsClient({
       )}
 
       {/* Results Area */}
-      {isLoading ? (
+      {viewMode === 'gallery' ? (
+        <FlyerGalleryGrid />
+      ) : isLoading ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-[#77727F]">
             Loading design jobs...
@@ -724,7 +738,6 @@ export function DesignJobsClient({
         onClose={() => setIsCreateOpen(false)}
         onCreated={handleCreated}
         memberOptions={memberOptions}
-        templateOptions={templateOptions}
       />
     </div>
   );

@@ -29,12 +29,14 @@ import {
   DESIGN_JOB_STATUS_LABELS,
   DESIGN_PRIORITIES,
   DESIGN_PRIORITY_LABELS,
+  formatCivilDateWithWeekday,
   getAllowedNextDesignJobStatuses,
+  type CaptionTemplateDto,
   type DesignCategory,
   type DesignJobDetail,
-  type DesignJobPreparationSnapshot,
   type DesignJobStatus,
   type DesignPriority,
+  type ExportRecordSummary,
 } from '@crelune/shared';
 import {
   DesignApiError,
@@ -44,35 +46,33 @@ import {
 import {
   buildUpdateDesignJobPayload,
   designJobDetailToFormValues,
-  formatCivilIsoDisplay,
   getDesignPriorityBadgeVariant,
   getDesignStatusBadgeVariant,
   type DesignJobFormValues,
 } from '@/lib/designs/design-form-utils';
 import { formatMemberTimestamp } from '@/lib/members/member-form-utils';
 import { MemberAvatar } from '@/components/members/MemberAvatar';
-import { DesignJobPreparationPanel } from './DesignJobPreparationPanel';
-import type {
-  DesignMemberOption,
-  DesignTemplateOption,
-} from './DesignJobModal';
+import { DesignerCopyPackCard } from './DesignerCopyPackCard';
+import { DesignExportsPanel } from './DesignExportsPanel';
+import type { DesignMemberOption } from './DesignJobModal';
 
 export interface DesignJobDetailClientProps {
   initialJob: DesignJobDetail;
   memberOptions: DesignMemberOption[];
-  templateOptions?: DesignTemplateOption[];
-  initialPreparation?: DesignJobPreparationSnapshot | null;
+  initialExports?: ExportRecordSummary[];
+  initialCaptionTemplates?: CaptionTemplateDto[];
+  birthdayDateIso?: string | null;
 }
 
 export function DesignJobDetailClient({
   initialJob,
   memberOptions,
-  templateOptions = [],
-  initialPreparation = null,
+  initialExports = [],
+  initialCaptionTemplates = [],
+  birthdayDateIso = null,
 }: DesignJobDetailClientProps) {
   const router = useRouter();
   const [job, setJob] = useState<DesignJobDetail>(initialJob);
-  const [prepKey, setPrepKey] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [formValues, setFormValues] = useState<DesignJobFormValues>(() =>
     designJobDetailToFormValues(initialJob)
@@ -148,7 +148,6 @@ export function DesignJobDetailClient({
       setFormValues(designJobDetailToFormValues(updated));
       setIsEditing(false);
       setStatusBanner('Design brief details saved.');
-      setPrepKey((k) => k + 1);
       router.refresh();
     } catch (error) {
       if (error instanceof DesignApiError) {
@@ -218,7 +217,7 @@ export function DesignJobDetailClient({
             </div>
             <p className="mt-1 text-xs text-[#77727F]">
               {DESIGN_CATEGORY_LABELS[job.category]} · Due{' '}
-              {formatCivilIsoDisplay(job.dueDate)}
+              {formatCivilDateWithWeekday(job.dueDate)}
             </p>
           </div>
 
@@ -477,112 +476,14 @@ export function DesignJobDetailClient({
                     />
                   )}
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Input
-                      label="Dimensions"
-                      value={formValues.dimensions}
-                      onChange={(e) =>
-                        handleFieldChange('dimensions', e.target.value)
-                      }
-                      disabled={isSaving}
-                    />
-                    <Input
-                      label="Preferred Template Note"
-                      value={formValues.preferredTemplateNote}
-                      onChange={(e) =>
-                        handleFieldChange(
-                          'preferredTemplateNote',
-                          e.target.value
-                        )
-                      }
-                      disabled={isSaving}
-                    />
-                  </div>
-
-                  {templateOptions.length > 0 && (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="edit-design-template"
-                          className="block text-xs font-medium text-[#24212B]"
-                        >
-                          Registered Template
-                        </label>
-                        <select
-                          id="edit-design-template"
-                          value={formValues.templateId}
-                          onChange={(e) => {
-                            const nextId = e.target.value;
-                            const chosen = templateOptions.find(
-                              (t) => t.id === nextId
-                            );
-                            handleFieldChange('templateId', nextId);
-                            handleFieldChange(
-                              'templateVersionId',
-                              chosen?.activeVersionId ??
-                                chosen?.versions[0]?.id ??
-                                ''
-                            );
-                          }}
-                          disabled={isSaving}
-                          className="h-9.5 w-full rounded-lg border border-[#E8E5ED] bg-white px-3 text-sm text-[#24212B]"
-                        >
-                          <option value="">No registered template</option>
-                          {templateOptions.map((tpl) => (
-                            <option key={tpl.id} value={tpl.id}>
-                              {tpl.name}
-                            </option>
-                          ))}
-                        </select>
-                        {fieldErrors.templateId && (
-                          <p className="text-xs font-medium text-[#DC2626]">
-                            {fieldErrors.templateId}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="edit-design-template-version"
-                          className="block text-xs font-medium text-[#24212B]"
-                        >
-                          Pinned Template Version
-                        </label>
-                        <select
-                          id="edit-design-template-version"
-                          value={formValues.templateVersionId}
-                          onChange={(e) =>
-                            handleFieldChange(
-                              'templateVersionId',
-                              e.target.value
-                            )
-                          }
-                          disabled={isSaving || !formValues.templateId}
-                          className="h-9.5 w-full rounded-lg border border-[#E8E5ED] bg-white px-3 text-sm text-[#24212B] disabled:bg-[#F8F7FA]"
-                        >
-                          <option value="">
-                            {formValues.templateId
-                              ? 'Pin active version'
-                              : 'Select template first'}
-                          </option>
-                          {(
-                            templateOptions.find(
-                              (t) => t.id === formValues.templateId
-                            )?.versions ?? []
-                          ).map((ver) => (
-                            <option key={ver.id} value={ver.id}>
-                              v{ver.versionNumber} ({ver.format})
-                            </option>
-                          ))}
-                        </select>
-                        {fieldErrors.templateVersionId && (
-                          <p className="text-xs font-medium text-[#DC2626]">
-                            {fieldErrors.templateVersionId}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  <Input
+                    label="Dimensions"
+                    value={formValues.dimensions}
+                    onChange={(e) =>
+                      handleFieldChange('dimensions', e.target.value)
+                    }
+                    disabled={isSaving}
+                  />
 
                   <div className="space-y-1.5">
                     <label
@@ -682,19 +583,11 @@ export function DesignJobDetailClient({
                   </div>
                   <div>
                     <dt className="text-xs font-medium text-[#77727F]">
-                      Preferred Template
-                    </dt>
-                    <dd className="mt-1 text-[#24212B]">
-                      {job.preferredTemplateNote ?? 'None specified'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs font-medium text-[#77727F]">
                       Due Date
                     </dt>
                     <dd className="mt-1 inline-flex items-center gap-1.5 text-[#24212B]">
                       <Calendar className="h-3.5 w-3.5 text-[#77727F]" />
-                      {formatCivilIsoDisplay(job.dueDate)}
+                      {formatCivilDateWithWeekday(job.dueDate)}
                     </dd>
                   </div>
                   <div className="sm:col-span-2">
@@ -726,11 +619,17 @@ export function DesignJobDetailClient({
             </CardContent>
           </Card>
 
-          {/* Stage 5.4 Creative Job Preparation, Manifest & Export Deliverables */}
-          <DesignJobPreparationPanel
-            key={`${job.id}-${prepKey}-${job.templateVersionId ?? 'none'}`}
+          {/* 1-Click Designer Copy Pack & Post Captions */}
+          <DesignerCopyPackCard
+            job={job}
+            captionTemplates={initialCaptionTemplates}
+            birthdayDateIso={birthdayDateIso}
+          />
+
+          {/* Finished Flyers & Publish Approval */}
+          <DesignExportsPanel
             jobId={job.id}
-            initialPreparation={prepKey === 0 ? initialPreparation : null}
+            initialExports={initialExports}
             onJobUpdated={() => router.refresh()}
           />
         </div>
@@ -782,6 +681,41 @@ export function DesignJobDetailClient({
               )}
             </CardContent>
           </Card>
+
+          {job.event && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-[#6541A5]" />
+                  <CardTitle>Linked Programme</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[#24212B]">
+                      {job.event.title}
+                    </p>
+                    <p className="text-xs text-[#77727F]">
+                      {formatCivilDateWithWeekday(job.event.startDate)}
+                      {job.event.startTime ? ` · ${job.event.startTime}` : ''}
+                    </p>
+                    {job.event.location && (
+                      <p className="text-xs text-[#77727F]">
+                        {job.event.location}
+                      </p>
+                    )}
+                  </div>
+                  <Link
+                    href={`/events/${job.event.id}`}
+                    className="shrink-0 text-xs font-medium text-[#6541A5] hover:underline"
+                  >
+                    Open
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>

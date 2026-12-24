@@ -10,6 +10,9 @@
 
 ## 1. Roadmap Strategy & Milestone Sequence
 
+> [!IMPORTANT]
+> **Scope Revision (2026-12-24 — ADR 017):** Milestones 1 & 5 (Affinity validation, Templates, Windows Creative Agent) and Milestone 8 (Asset Library placeholder) have been **retired and removed**. Active CRELUNE milestones cover Foundation (M0), Web Foundation (M2), Members & Birthdays (M3), Flyer/Design Management with manual finished-flyer uploads (M4), Mobile App (M6), Events & Programmes (M7), and QA & Release (M9). See [`docs/TECHNICAL_DECISIONS.md`](./TECHNICAL_DECISIONS.md) (ADR 017).
+
 CRELUNE (*kreh-LOON*) follows a strict, sequential milestone structure. Features from future milestones are never implemented prematurely. Each milestone must pass verified automated tests and receive Product Owner sign-off before subsequent phases begin:
 
 ```mermaid

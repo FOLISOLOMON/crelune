@@ -874,4 +874,68 @@ describe('Stage 6.4 — Birthday & Reminder Preferences Screen (app/settings/bir
       '/settings/notifications'
     );
   });
+
+  it('shows missing-photo alert banner, No photo chip, and triggers batch flyer prep', async () => {
+    const noPhotoMember = makeBirthdayMemberItem({
+      memberId: 'mem_nophoto_01',
+      fullName: 'Daniel Osei',
+      hasPhoto: false,
+      photoUpdatedAt: null,
+      daysUntil: 5,
+    });
+
+    jest.spyOn(mobileApiClient, 'fetchEvents').mockResolvedValue(
+      makeEventListResponse()
+    );
+    jest.spyOn(mobileApiClient, 'fetchBirthdayOverview').mockResolvedValue(
+      makeBirthdayOverviewResponse({
+        counts: {
+          totalWithBirthday: 3,
+          todayCount: 0,
+          weekCount: 1,
+          monthCount: 1,
+          upcomingCount: 1,
+          awaitingPrepCount: 1,
+          missingPhotoUpcomingCount: 1,
+        },
+        upcoming: [noPhotoMember],
+        thisWeek: [noPhotoMember],
+        monthEntries: [noPhotoMember],
+      })
+    );
+
+    const batchSpy = jest
+      .spyOn(mobileApiClient, 'batchCreateBirthdayFlyers')
+      .mockResolvedValueOnce({
+        result: {
+          scope: 'upcoming30d',
+          eligibleCount: 1,
+          createdCount: 1,
+          skippedExistingCount: 0,
+          missingPhotoCount: 1,
+          createdJobIds: ['job_batch_01'],
+        },
+      });
+
+    const { findByTestId, getByTestId, findByText } =
+      await renderWithAppProviders(<CalendarTabScreen />);
+
+    expect(await findByTestId('calendar-missing-photo-banner')).toBeTruthy();
+    expect(
+      await findByTestId('birthday-card-no-photo-chip-mem_nophoto_01')
+    ).toBeTruthy();
+
+    await fireEvent.press(getByTestId('calendar-batch-flyers-button'));
+
+    await waitFor(() => {
+      expect(batchSpy).toHaveBeenCalledWith({
+        scope: 'upcoming30d',
+        priority: 'NORMAL',
+        initialStatus: 'PENDING',
+      });
+    });
+
+    expect(await findByTestId('calendar-batch-success-banner')).toBeTruthy();
+    expect(await findByText(/Created 1 flyer job\(s\)/i)).toBeTruthy();
+  });
 });

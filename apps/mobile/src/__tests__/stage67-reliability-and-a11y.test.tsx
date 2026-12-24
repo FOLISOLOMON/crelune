@@ -35,7 +35,6 @@ const mockNetInfo = NetInfo as unknown as {
 function makeDashboardSnapshot(): DashboardSnapshotResponse {
   return {
     activeMembersCount: 28,
-    activeTemplatesCount: 5,
     birthdayCounts: {
       totalWithBirthday: 24,
       todayCount: 1,
@@ -71,7 +70,7 @@ describe('CRELUNE Mobile — Stage 6.7 Reliability, Offline Recovery, Error Boun
       .spyOn(mobileApiClient, 'fetchDashboardSnapshot')
       .mockResolvedValue(makeDashboardSnapshot());
 
-    const { findByText, queryByTestId, findByTestId } = await renderWithAppProviders(
+    const { queryByTestId, findByTestId } = await renderWithAppProviders(
       <>
         <OfflineBar />
         <HomeScreen />
@@ -79,7 +78,9 @@ describe('CRELUNE Mobile — Stage 6.7 Reliability, Offline Recovery, Error Boun
       { sessionManager: manager }
     );
 
-    expect(await findByText('28')).toBeTruthy();
+    expect((await findByTestId('home-metric-members')).props.accessibilityLabel).toBe(
+      'Active members: 28'
+    );
     expect(queryByTestId('offline-status-bar')).toBeNull();
     expect(onlineManager.isOnline()).toBe(true);
     const initialCalls = fetchSpy.mock.calls.length;

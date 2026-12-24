@@ -452,7 +452,6 @@ describe('Stage 3.6 & Milestone 4 Interactive UI Workflows', () => {
     const detailJob: DesignJobDetail = {
       ...summaryJob,
       requiredText: 'CRELUNE Youth Camp 2026',
-      preferredTemplateNote: null,
       referenceNotes: null,
       notes: null,
       history: [

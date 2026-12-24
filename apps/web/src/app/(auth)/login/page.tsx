@@ -1,13 +1,12 @@
 'use client';
 
 import React, { useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Sparkles, Shield, AlertCircle } from 'lucide-react';
 import { Button, Input, Card, CardHeader, CardTitle, CardDescription, CardContent } from '@crelune/ui';
 import { isValidCallbackUrl } from '@crelune/shared';
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const rawCallbackUrl = searchParams.get('callbackUrl');
   const callbackUrl = isValidCallbackUrl(rawCallbackUrl) ? (rawCallbackUrl as string) : '/';
@@ -35,8 +34,7 @@ function LoginForm() {
         throw new Error(data.error || 'Authentication failed');
       }
 
-      router.push(callbackUrl);
-      router.refresh();
+      window.location.assign(callbackUrl);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Login failed';
       setError(message);

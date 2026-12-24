@@ -9,7 +9,7 @@ import {
   handleDesignRouteError,
   parseDesignJobIdOrError,
 } from '@/lib/designs/design-http';
-import { setExportPublishApproval } from '@/lib/designs/job-preparation-service';
+import { setExportPublishApproval } from '@/lib/designs/design-export-service';
 
 export async function PATCH(
   request: Request,

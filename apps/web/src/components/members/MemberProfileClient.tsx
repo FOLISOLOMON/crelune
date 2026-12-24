@@ -31,6 +31,7 @@ import {
   getTodayCivilDate,
   type DesignJobDetail,
   type DesignJobSummary,
+  type FlyerGalleryItem,
   type MemberDetail,
 } from '@crelune/shared';
 import {
@@ -60,11 +61,13 @@ import { DesignJobModal } from '@/components/designs/DesignJobModal';
 export interface MemberProfileClientProps {
   initialMember: MemberDetail;
   initialDesignJobs?: DesignJobSummary[];
+  initialMemberFlyers?: FlyerGalleryItem[];
 }
 
 export function MemberProfileClient({
   initialMember,
   initialDesignJobs = [],
+  initialMemberFlyers = [],
 }: MemberProfileClientProps) {
   const [member, setMember] = useState<MemberDetail>(initialMember);
   const [designJobs, setDesignJobs] =
@@ -624,6 +627,61 @@ export function MemberProfileClient({
               )}
             </CardContent>
           </Card>
+
+          {initialMemberFlyers.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Previous Flyers</CardTitle>
+                <CardDescription>
+                  Finished flyers uploaded for {member.fullName} (newest first).
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {initialMemberFlyers.map((flyer) => {
+                    const fileHref = `/api/designs/${encodeURIComponent(flyer.designJobId)}/exports/${encodeURIComponent(flyer.exportId)}/file`;
+                    const isImage =
+                      flyer.format === 'PNG' || flyer.format === 'JPEG';
+                    return (
+                      <Link
+                        key={flyer.exportId}
+                        href={`/designs/${flyer.designJobId}`}
+                        className="group overflow-hidden rounded-lg border border-[#E8E5ED] bg-[#F8F7FA] hover:border-[#A99AD1]"
+                      >
+                        <div className="aspect-[4/5] w-full overflow-hidden">
+                          {isImage ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={fileHref}
+                              alt={`${flyer.jobTitle} (${flyer.format})`}
+                              className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-[#6541A5]">
+                              PDF
+                            </div>
+                          )}
+                        </div>
+                        <div className="bg-white px-2 py-1.5">
+                          <p className="truncate text-[11px] font-medium text-[#24212B]">
+                            {flyer.variantLabel || flyer.format}
+                          </p>
+                          <p className="truncate text-[10px] text-[#77727F]">
+                            {flyer.isFinal
+                              ? 'Final'
+                              : flyer.isApprovedForPublish
+                                ? 'Approved'
+                                : 'Needs approval'}
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 

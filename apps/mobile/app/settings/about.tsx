@@ -5,7 +5,7 @@ import {
   Cake,
   CalendarClock,
   Lock,
-  Monitor,
+  Palette,
   ShieldCheck,
   Smartphone,
 } from 'lucide-react-native';
@@ -56,10 +56,10 @@ const HELP_GUIDANCE = [
     icon: Cake,
   },
   {
-    key: 'affinity',
-    title: 'Why Affinity Editing Runs on Windows',
-    body: 'Full Affinity 3.3 document editing and local workspace preparation run on your Windows studio computer through the CRELUNE Windows Creative Agent. Mobile focuses on quick member updates, portrait uploads, design tracking, export review, and approval.',
-    icon: Monitor,
+    key: 'flyers',
+    title: 'How Flyer Jobs & Deliverables Work',
+    body: 'Create your flyers in any design tool you prefer, then upload finished PNG, JPEG, or PDF files in CRELUNE Web. On Mobile you can track flyer status, preview uploaded artwork, and confirm publish approval explicitly.',
+    icon: Palette,
   },
   {
     key: 'lost-phone',
@@ -68,9 +68,9 @@ const HELP_GUIDANCE = [
     icon: Smartphone,
   },
   {
-    key: 'roadmap',
-    title: 'Upcoming Milestones 7 & 8',
-    body: 'Events & Programmes (service schedules, programme checklists, and linked event designs) will join CRELUNE in Milestone 7. The Asset Library (logos, backgrounds, textures, and finished creative artwork) will arrive in Milestone 8.',
+    key: 'events',
+    title: 'Church Events & Programmes',
+    body: 'Plan Sunday services, prayer meetings, conferences, and special programmes with material checklists linked directly to your flyer jobs and reminder notifications.',
     icon: CalendarClock,
   },
 ] as const;
@@ -110,9 +110,9 @@ export default function AboutAndHelpScreen() {
         <SurfaceCard testID="about-brand-card" style={styles.heroCard}>
           <BrandMark size={48} showWordmark showTagline />
           <Text style={typography.secondary}>
-            A personal creative and media operations platform for organising
-            members, birthdays, design workflows, templates, and creative
-            deliverables.
+            A personal church birthday, events, and flyer management platform
+            for organising members, upcoming celebrations, programmes, and
+            finished flyer deliverables.
           </Text>
           <Text style={typography.caption}>
             Pronounced kreh-LOON · Single-owner studio companion

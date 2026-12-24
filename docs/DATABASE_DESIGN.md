@@ -11,11 +11,18 @@
 ## 1. Database Overview
 
 > [!IMPORTANT]
-> **Implementation Status: Milestone 5 + Milestone 6 Stage 6.1 Additive Mobile Schema & PostgreSQL Integrity Constraints Applied on Neon Development**
+> **Implementation Status & Scope Revision (2026-12-24 — ADR 017)**
 >
-> Through Milestone 6 Stage 6.1, the authoritative implemented schema in [`packages/database/prisma/schema.prisma`](file:///d:/Projects/Crelune/packages/database/prisma/schema.prisma), Stage 5.1.1/5.1.2 triggers in [`packages/database/prisma/sql/milestone_5_1_1_integrity.sql`](file:///d:/Projects/Crelune/packages/database/prisma/sql/milestone_5_1_1_integrity.sql), and Stage 6.1 additive DDL/CHECK scripts ([`milestone_6_1_mobile_schema.sql`](file:///d:/Projects/Crelune/packages/database/prisma/sql/milestone_6_1_mobile_schema.sql), [`milestone_6_1_mobile_integrity.sql`](file:///d:/Projects/Crelune/packages/database/prisma/sql/milestone_6_1_mobile_integrity.sql)) cover Foundation (`Organisation`, `User`, `UserPreference` incl. push preference defaults, `AuthThrottle`), Members & Birthdays (`Member`, `BirthdayPreparation`, `BirthdayReminder`, `Notification`, `AuditLog`, `PendingStorageCleanup`), Design Management (`DesignJob`, `DesignJobHistory`), Templates & Windows Agent (`Template`, `TemplateVersion`, `TemplateFieldMapping`, `CreativeUploadIntent`, `CreativeAgent`, `CreativeJobDispatch`, `ExportRecord`, `CreativeStorageCleanup`), and Mobile Devices & Sessions (`MobileDevice`, `MobileSession`, `PushDelivery`), synchronized with zero drift to the Neon `development` branch (`br-nameless-silence-bexjp44k`).
+> The authoritative Prisma schema in [`packages/database/prisma/schema.prisma`](file:///d:/Projects/Crelune/packages/database/prisma/schema.prisma) now contains:
+> - **Core & Auth**: `Organisation`, `User`, `UserPreference`, `AuthThrottle`, `AuditLog`
+> - **Members & Birthdays**: `Member`, `BirthdayPreparation`, `BirthdayReminder`, `Notification`, `PendingStorageCleanup`
+> - **Flyer / Design Management & Finished Uploads**: `DesignJob`, `DesignJobHistory`, `CreativeUploadIntent` (`EXPORT_DELIVERABLE` only), `ExportRecord`, `CreativeStorageCleanup`
+> - **Mobile Devices & Push Outbox**: `MobileDevice`, `MobileSession`, `PushDelivery`
+> - **Events & Programmes**: `Event`, `EventMaterial`, `EventReminder`
 >
-> Future domain modules (`Event`, general `Asset`) remain draft design specifications below until Milestones 7–8. `DeviceRegistration` in the draft section below has been superseded in the authoritative Prisma schema by `MobileDevice` + `MobileSession`.
+> **Retired per ADR 017**: `Template`, `TemplateVersion`, `TemplateFieldMapping`, `CreativeAgent`, `CreativeJobDispatch`, `milestone_5_1_1_integrity.sql`, and `DesignJob` columns `templateId`, `templateVersionId`, `preferredTemplateNote`.
+>
+> *(Note: Prisma client has been regenerated from the updated schema; dropping the 3 legacy Milestone 5 triggers and pushing the updated schema to Neon `development` requires connectivity to `ep-muddy-math-ben8e8p7.c-9.us-east-2.aws.neon.tech:5432`.)*
 
 The proposed CRELUNE data layer will run on **PostgreSQL 15+** (hosted on **Neon Lakebase Postgres**, AWS `us-east-2`) and be managed via **Prisma ORM**.
 

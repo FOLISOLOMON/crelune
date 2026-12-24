@@ -26,6 +26,7 @@ import {
   Cake,
   CalendarDays,
   ChevronRight,
+  Layers,
   RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react-native';
@@ -122,6 +123,7 @@ export default function CalendarTabScreen() {
   const [syncSuccessMessage, setSyncSuccessMessage] = useState<string | null>(
     null
   );
+  const [batchMessage, setBatchMessage] = useState<string | null>(null);
   const [prepSuccessMessage, setPrepSuccessMessage] = useState<string | null>(
     null
   );
@@ -259,6 +261,50 @@ export default function CalendarTabScreen() {
     setViewPeriod(todayPeriod);
     setSelectedDateIso(null);
   }, [data?.todayIso, data?.timezone, user?.timezone]);
+
+  const batchFlyersMutation = useMutation({
+    mutationFn: () =>
+      mobileApiClient.batchCreateBirthdayFlyers({
+        scope: 'upcoming30d',
+        priority: 'NORMAL',
+        initialStatus: 'PENDING',
+      }),
+    onMutate: () => {
+      setActionErrorMessage(null);
+      setBatchMessage(null);
+    },
+    onSuccess: async (res) => {
+      await invalidateAfterBirthdaySync(queryClient);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.designs.all });
+      const { createdCount, skippedExistingCount, missingPhotoCount } =
+        res.result;
+      const missingNote =
+        missingPhotoCount > 0 ? ` ${missingPhotoCount} missing photo(s).` : '';
+      setBatchMessage(
+        `Created ${createdCount} flyer job(s), skipped ${skippedExistingCount} existing.${missingNote}`
+      );
+    },
+    onError: (error) => {
+      setActionErrorMessage(
+        describeCalendarError(
+          error,
+          isOnline,
+          'Unable to batch-create birthday flyers right now.'
+        )
+      );
+    },
+  });
+
+  const handleBatchFlyers = useCallback(() => {
+    if (!isOnline) {
+      setActionErrorMessage(
+        'You are offline. Reconnect to batch-create birthday flyers.'
+      );
+      return;
+    }
+    if (batchFlyersMutation.isPending) return;
+    batchFlyersMutation.mutate();
+  }, [batchFlyersMutation, isOnline]);
 
   const handleSyncReminders = useCallback(() => {
     if (!isOnline) {
@@ -428,6 +474,17 @@ export default function CalendarTabScreen() {
                 />
               </Pressable>
               <PrimaryButton
+                testID="calendar-batch-flyers-button"
+                label="Batch Flyers"
+                variant="secondary"
+                size="sm"
+                icon={<Layers size={14} strokeWidth={1.75} color={colors.text.primary} />}
+                isLoading={batchFlyersMutation.isPending}
+                disabled={!isOnline || batchFlyersMutation.isPending}
+                accessibilityLabel="Batch create missing birthday flyer jobs"
+                onPress={handleBatchFlyers}
+              />
+              <PrimaryButton
                 testID="calendar-sync-button"
                 label="Sync"
                 variant="primary"
@@ -443,6 +500,16 @@ export default function CalendarTabScreen() {
         </View>
 
         {/* Inline Feedback Banners */}
+        {batchMessage ? (
+          <StatusBanner
+            testID="calendar-batch-success-banner"
+            tone="success"
+            title="Batch flyer prep complete"
+            message={batchMessage}
+            onDismiss={() => setBatchMessage(null)}
+          />
+        ) : null}
+
         {syncSuccessMessage ? (
           <StatusBanner
             testID="calendar-sync-success-banner"
@@ -514,6 +581,17 @@ export default function CalendarTabScreen() {
         {/* Main Calendar Content */}
         {data ? (
           <>
+            {(data.counts.missingPhotoUpcomingCount ?? 0) > 0 ? (
+              <StatusBanner
+                testID="calendar-missing-photo-banner"
+                tone="warning"
+                title="Photos needed soon"
+                message={`${data.counts.missingPhotoUpcomingCount} upcoming birthday member${
+                  data.counts.missingPhotoUpcomingCount === 1 ? ' is' : 's are'
+                } missing a profile photo (next 30 days).`}
+              />
+            ) : null}
+
             <SectionHeader
               title="Monthly View"
               actionLabel={gridCollapsed ? 'Show Grid' : 'Hide Grid'}

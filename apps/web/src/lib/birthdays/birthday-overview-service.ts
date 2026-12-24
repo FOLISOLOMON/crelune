@@ -8,14 +8,19 @@
 
 import { prisma, type LeapDayPolicy } from '@crelune/database';
 import {
+  addCalendarDays,
   civilDateToUtcMidnight,
   diffCalendarDays,
+  formatCivilDateIso,
   getNextBirthdayOccurrence,
   getTodayCivilDate,
   normalizeMemberName,
+  parseCivilDateIso,
   resolveCelebrationDateForYear,
   validateBirthdayTuple,
   validateReminderLeadDays,
+  type BatchCreateBirthdayFlyersInput,
+  type BatchCreateBirthdayFlyersResult,
   type BirthdayCalendarMemberItem,
   type BirthdayOverviewCounts,
   type BirthdayOverviewQuery,
@@ -28,6 +33,10 @@ import {
   type OwnerBirthdayPreferencesDto,
 } from '@crelune/shared';
 import * as auditService from '@/lib/audit/audit-service';
+import {
+  createDesignJob,
+  DesignJobConflictError,
+} from '@/lib/designs/design-job-service';
 import {
   MemberNotFoundError,
   MemberValidationError,
@@ -198,6 +207,7 @@ export async function getBirthdayOverview(
     monthCount: 0,
     upcomingCount: 0,
     awaitingPrepCount: 0,
+    missingPhotoUpcomingCount: 0,
   };
 
   for (const rawMember of activeMembers) {
@@ -259,6 +269,10 @@ export async function getBirthdayOverview(
     }
     if (nextItem.daysUntil >= 0 && nextItem.daysUntil <= 30) {
       counts.upcomingCount += 1;
+      if (!nextItem.hasPhoto) {
+        counts.missingPhotoUpcomingCount =
+          (counts.missingPhotoUpcomingCount ?? 0) + 1;
+      }
       if (
         nextItem.prepStatus !== 'PUBLISHED' &&
         nextItem.prepStatus !== 'SKIPPED'
@@ -571,6 +585,112 @@ export async function updateOwnerBirthdayPreferences(
       remindersFailed: 0,
       unreadNotificationCount,
     },
+  };
+}
+
+/**
+ * Idempotently batch-creates missing BIRTHDAY_FLYER design jobs for upcoming
+ * celebrants (next 30 days) or a selected civil month, computing lead-time due
+ * dates automatically and skipping members who already have an active flyer job.
+ */
+export async function batchCreateBirthdayFlyers(
+  actor: BirthdayActorContext,
+  input: BatchCreateBirthdayFlyersInput,
+  options: GetBirthdayOverviewOptions = {}
+): Promise<BatchCreateBirthdayFlyersResult> {
+  const now = options.now ?? new Date();
+  const [overview, prefRow] = await Promise.all([
+    getBirthdayOverview(
+      actor.organisationId,
+      actor.userId,
+      {
+        month: input.scope === 'month' ? input.month : undefined,
+        year: input.scope === 'month' ? input.year : undefined,
+        prepStatus: 'ALL',
+      },
+      { now }
+    ),
+    prisma.userPreference.findUnique({
+      where: { userId: actor.userId },
+      select: { leadTimeDaysBirthday: true },
+    }),
+  ]);
+
+  const leadDays = prefRow?.leadTimeDaysBirthday ?? 14;
+  const candidates =
+    input.scope === 'month' ? overview.monthEntries : overview.upcoming;
+  const todayCivil = parseCivilDateIso(overview.todayIso);
+
+  let createdCount = 0;
+  let skippedExistingCount = 0;
+  let missingPhotoCount = 0;
+  const createdJobIds: string[] = [];
+
+  for (const item of candidates) {
+    if (!item.hasPhoto) {
+      missingPhotoCount += 1;
+    }
+    if (
+      item.designJobId ||
+      item.prepStatus === 'PUBLISHED' ||
+      item.prepStatus === 'SKIPPED'
+    ) {
+      skippedExistingCount += 1;
+      continue;
+    }
+
+    const celebrationCivil = parseCivilDateIso(item.celebratedDateIso);
+    const rawDue = addCalendarDays(celebrationCivil, -leadDays);
+    const dueCivil =
+      diffCalendarDays(todayCivil, rawDue) < 0 ? todayCivil : rawDue;
+    const dueDate = formatCivilDateIso(dueCivil);
+    const displayName = item.preferredName?.trim() || item.fullName;
+
+    try {
+      const created = await createDesignJob(actor, {
+        title: `${displayName} Birthday Flyer (${item.targetYear})`,
+        category: 'BIRTHDAY_FLYER',
+        priority: input.priority,
+        initialStatus: input.initialStatus,
+        memberId: item.memberId,
+        birthdayTargetYear: item.targetYear,
+        dueDate,
+        dimensions: '1080x1350',
+        targetPlatform: 'WhatsApp & Instagram',
+      });
+      createdCount += 1;
+      createdJobIds.push(created.id);
+    } catch (err) {
+      if (err instanceof DesignJobConflictError) {
+        skippedExistingCount += 1;
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  await auditService.recordAuditEvent(prisma, {
+    organisationId: actor.organisationId,
+    actorUserId: actor.userId,
+    action: auditService.AUDIT_ACTIONS.BIRTHDAY_FLYERS_BATCH_CREATED,
+    entityType: 'BirthdayPreparation',
+    entityId: `${input.scope}-${overview.selectedYear}-${overview.selectedMonth}`,
+    metadata: {
+      scope: input.scope,
+      eligibleCount: candidates.length,
+      createdCount,
+      skippedExistingCount,
+      missingPhotoCount,
+    },
+  });
+
+  return {
+    scope: input.scope,
+    eligibleCount: candidates.length,
+    createdCount,
+    skippedExistingCount,
+    missingPhotoCount,
+    createdJobIds,
   };
 }
 

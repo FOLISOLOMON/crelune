@@ -9,8 +9,7 @@
 import {
   ALLOWED_MEMBER_PHOTO_MIME_TYPES,
   BIRTHDAY_PREP_STATUSES,
-  CREATIVE_AGENT_STATUSES,
-  CREATIVE_DISPATCH_STATUSES,
+  CAPTION_TEMPLATE_CATEGORIES,
   DESIGN_CATEGORIES,
   DESIGN_JOB_STATUSES,
   DESIGN_PRIORITIES,
@@ -23,17 +22,13 @@ import {
   MOBILE_PLATFORMS,
   MOBILE_REFRESH_TOKEN_REGEX,
   SUPPORTED_LEAP_DAY_POLICIES,
-  TEMPLATE_FILE_FORMATS,
-  TEMPLATE_INSPECTION_STATUSES,
-  TEMPLATE_STUDIO_TYPES,
+  type BatchCreateBirthdayFlyersResult,
   type BirthdayCalendarMemberItem,
   type BirthdayOverviewResponse,
   type BirthdaySyncSummary,
-  type CreativeAgentSummary,
-  type CreativeJobDispatchSummary,
+  type CaptionTemplateDto,
   type DashboardSnapshotResponse,
   type DesignJobDetail,
-  type DesignJobPreparationSnapshot,
   type DesignJobSummary,
   type DuplicateCandidateSummary,
   type EventDetail,
@@ -43,6 +38,9 @@ import {
   type EventMaterialsProgressSummary,
   type EventSummary,
   type ExportRecordSummary,
+  type FlyerGalleryItem,
+  type FlyerGalleryResponse,
+  type LinkedEventSummary,
   type MemberDetail,
   type MemberDirectoryItem,
   type MemberPaginationMeta,
@@ -53,7 +51,6 @@ import {
   type NotificationListResponse,
   type NotificationPreferencesDto,
   type OwnerBirthdayPreferencesDto,
-  type TemplateSummary,
 } from '@crelune/shared';
 import { z } from 'zod';
 
@@ -272,6 +269,21 @@ export const birthdayOverviewCountsSchema = z.object({
   monthCount: z.number().int().min(0),
   upcomingCount: z.number().int().min(0),
   awaitingPrepCount: z.number().int().min(0),
+  missingPhotoUpcomingCount: z.number().int().min(0).optional(),
+});
+
+export const batchCreateBirthdayFlyersResultSchema: z.ZodType<BatchCreateBirthdayFlyersResult> =
+  z.object({
+    scope: z.enum(['upcoming30d', 'month']),
+    eligibleCount: z.number().int().min(0),
+    createdCount: z.number().int().min(0),
+    skippedExistingCount: z.number().int().min(0),
+    missingPhotoCount: z.number().int().min(0),
+    createdJobIds: z.array(z.string().min(1)),
+  });
+
+export const batchCreateBirthdayFlyersResponseSchema = z.object({
+  result: batchCreateBirthdayFlyersResultSchema,
 });
 
 export const ownerBirthdayPreferencesSchema: z.ZodType<OwnerBirthdayPreferencesDto> =
@@ -367,7 +379,7 @@ export const notificationPreferencesResponseSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
-// Designs, Exports, Templates & Agents
+// Designs & Finished Flyer Exports
 // ---------------------------------------------------------------------------
 
 export const linkedMemberSummarySchema = z.object({
@@ -379,6 +391,18 @@ export const linkedMemberSummarySchema = z.object({
   isActive: z.boolean(),
 });
 
+export const linkedEventSummarySchema: z.ZodType<LinkedEventSummary> = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  category: z.enum(EVENT_CATEGORIES),
+  status: z.enum(EVENT_STATUSES),
+  startDate: isoDateOnlyString,
+  endDate: isoDateOnlyString.nullable(),
+  startTime: z.string().nullable(),
+  location: z.string().nullable(),
+  isActive: z.boolean(),
+});
+
 export const designJobSummarySchema: z.ZodType<DesignJobSummary> = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -387,9 +411,9 @@ export const designJobSummarySchema: z.ZodType<DesignJobSummary> = z.object({
   priority: z.enum(DESIGN_PRIORITIES),
   memberId: z.string().nullable(),
   member: linkedMemberSummarySchema.nullable(),
+  eventId: z.string().nullable().optional(),
+  event: linkedEventSummarySchema.nullable().optional(),
   birthdayTargetYear: z.number().int().nullable(),
-  templateId: z.string().nullable().optional(),
-  templateVersionId: z.string().nullable().optional(),
   targetPlatform: z.string().nullable(),
   dimensions: z.string().nullable(),
   dueDate: isoDateOnlyString.nullable(),
@@ -399,26 +423,6 @@ export const designJobSummarySchema: z.ZodType<DesignJobSummary> = z.object({
   cancelledAt: isoDateTimeString.nullable(),
   createdAt: isoDateTimeString,
   updatedAt: isoDateTimeString,
-});
-
-export const designJobTemplateBindingSummarySchema = z.object({
-  templateId: z.string().min(1),
-  templateName: z.string().min(1),
-  templateCategory: z.enum(DESIGN_CATEGORIES),
-  templateStudioType: z.enum(TEMPLATE_STUDIO_TYPES),
-  templateIsActive: z.boolean(),
-  templateVersionId: z.string().min(1),
-  versionNumber: z.number().int().min(1),
-  format: z.enum(TEMPLATE_FILE_FORMATS),
-  originalFilename: z.string().min(1),
-  byteSize: z.number().int().min(0),
-  sha256: z.string().min(1),
-  widthPx: z.number().int().nullable(),
-  heightPx: z.number().int().nullable(),
-  hasPreview: z.boolean(),
-  inspectionStatus: z.enum(TEMPLATE_INSPECTION_STATUSES),
-  activeVersionId: z.string().nullable(),
-  isPinnedToOlderVersion: z.boolean(),
 });
 
 export const designJobHistoryEntrySchema = z.object({
@@ -438,9 +442,9 @@ export const designJobDetailSchema: z.ZodType<DesignJobDetail> = z.object({
   priority: z.enum(DESIGN_PRIORITIES),
   memberId: z.string().nullable(),
   member: linkedMemberSummarySchema.nullable(),
+  eventId: z.string().nullable().optional(),
+  event: linkedEventSummarySchema.nullable().optional(),
   birthdayTargetYear: z.number().int().nullable(),
-  templateId: z.string().nullable().optional(),
-  templateVersionId: z.string().nullable().optional(),
   targetPlatform: z.string().nullable(),
   dimensions: z.string().nullable(),
   dueDate: isoDateOnlyString.nullable(),
@@ -451,10 +455,8 @@ export const designJobDetailSchema: z.ZodType<DesignJobDetail> = z.object({
   createdAt: isoDateTimeString,
   updatedAt: isoDateTimeString,
   requiredText: z.string().nullable(),
-  preferredTemplateNote: z.string().nullable(),
   referenceNotes: z.string().nullable(),
   notes: z.string().nullable(),
-  templateBinding: designJobTemplateBindingSummarySchema.nullable().optional(),
   history: z.array(designJobHistoryEntrySchema),
 });
 
@@ -482,7 +484,6 @@ export const designJobDetailResponseSchema = z.object({
 export const exportRecordSummarySchema: z.ZodType<ExportRecordSummary> = z.object({
   id: z.string().min(1),
   designJobId: z.string().min(1),
-  dispatchId: z.string().nullable(),
   format: z.enum(EXPORT_FILE_FORMATS),
   mimeType: z.string().min(1),
   byteSize: z.number().int().min(0),
@@ -493,121 +494,59 @@ export const exportRecordSummarySchema: z.ZodType<ExportRecordSummary> = z.objec
   isApprovedForPublish: z.boolean(),
   ownerApprovedAt: isoDateTimeString.nullable(),
   publishedAt: isoDateTimeString.nullable(),
+  variantLabel: z.string().nullable().optional(),
+  revisionNote: z.string().nullable().optional(),
+  isFinal: z.boolean().optional(),
   createdAt: isoDateTimeString,
 });
 
-export const creativeJobDispatchSummarySchema: z.ZodType<CreativeJobDispatchSummary> =
-  z.object({
-    id: z.string().min(1),
-    designJobId: z.string().min(1),
-    templateVersionId: z.string().min(1),
-    assignedAgentId: z.string().nullable(),
-    manifestVersion: z.number().int().min(1),
-    status: z.enum(CREATIVE_DISPATCH_STATUSES),
-    claimedAt: isoDateTimeString.nullable(),
-    leaseExpiresAt: isoDateTimeString.nullable().optional(),
-    readyForArtistAt: isoDateTimeString.nullable(),
-    completedAt: isoDateTimeString.nullable(),
-    failedAt: isoDateTimeString.nullable(),
-    errorCode: z.string().nullable(),
-    errorMessage: z.string().nullable(),
-    requiresOwnerIntervention: z.boolean().optional(),
-    interventionReason: z.string().nullable().optional(),
-    createdAt: isoDateTimeString,
-    updatedAt: isoDateTimeString,
-  });
-
-const preparationValidationIssueSchema = z.object({
-  code: z.string().min(1),
-  severity: z.enum(['ERROR', 'WARNING']),
-  fieldKey: z.string().optional(),
-  message: z.string().min(1),
-});
-
-export const designJobPreparationSnapshotSchema: z.ZodType<DesignJobPreparationSnapshot> =
-  z.object({
-    designJobId: z.string().min(1),
-    ready: z.boolean(),
-    issues: z.array(preparationValidationIssueSchema),
-    warnings: z.array(preparationValidationIssueSchema),
-    binding: designJobTemplateBindingSummarySchema.nullable(),
-    defaultExportFormats: z.array(z.enum(EXPORT_FILE_FORMATS)),
-    manifestPreview: z.record(z.unknown()).nullable(),
-    dispatches: z.array(creativeJobDispatchSummarySchema),
-    exports: z.array(exportRecordSummarySchema),
-    hasActiveDispatch: z.boolean(),
-    manualFallback: z.object({
-      available: z.boolean(),
-      manifestDownloadPath: z.string(),
-      templateMasterDownloadPath: z.string().nullable(),
-      memberPhotoDownloadPath: z.string().nullable(),
-      notice: z.string(),
-    }),
-  }) as unknown as z.ZodType<DesignJobPreparationSnapshot>;
-
-export const designJobPreparationResponseSchema = z.object({
-  preparation: designJobPreparationSnapshotSchema,
-});
-
-export const exportApprovalResponseSchema = z.object({
-  exportRecord: exportRecordSummarySchema,
-});
-
-export const templateVersionSummarySchema = z.object({
-  id: z.string().min(1),
-  templateId: z.string().min(1),
-  versionNumber: z.number().int().min(1),
-  format: z.enum(TEMPLATE_FILE_FORMATS),
-  originalFilename: z.string().min(1),
+export const flyerGalleryItemSchema: z.ZodType<FlyerGalleryItem> = z.object({
+  exportId: z.string().min(1),
+  designJobId: z.string().min(1),
+  jobTitle: z.string().min(1),
+  category: z.enum(DESIGN_CATEGORIES),
+  jobStatus: z.enum(DESIGN_JOB_STATUSES),
+  memberId: z.string().nullable(),
+  memberName: z.string().nullable(),
+  eventId: z.string().nullable(),
+  eventTitle: z.string().nullable(),
+  format: z.enum(EXPORT_FILE_FORMATS),
   mimeType: z.string().min(1),
   byteSize: z.number().int().min(0),
-  sha256: z.string().min(1),
   widthPx: z.number().int().nullable(),
   heightPx: z.number().int().nullable(),
-  hasPreview: z.boolean(),
-  inspectionStatus: z.enum(TEMPLATE_INSPECTION_STATUSES),
-  inspectionSummary: z.string().nullable(),
-  inspectedAt: isoDateTimeString.nullable(),
+  variantLabel: z.string().nullable(),
+  revisionNote: z.string().nullable(),
+  isFinal: z.boolean(),
+  isApprovedForPublish: z.boolean(),
   createdAt: isoDateTimeString,
 });
 
-export const templateSummarySchema: z.ZodType<TemplateSummary> = z.object({
+export const flyerGalleryResponseSchema: z.ZodType<FlyerGalleryResponse> = z.object({
+  items: z.array(flyerGalleryItemSchema),
+  pagination: paginationMetaSchema,
+});
+
+export const captionTemplateDtoSchema: z.ZodType<CaptionTemplateDto> = z.object({
   id: z.string().min(1),
-  name: z.string().min(1),
-  category: z.enum(DESIGN_CATEGORIES),
-  studioType: z.enum(TEMPLATE_STUDIO_TYPES),
-  description: z.string().nullable(),
-  isActive: z.boolean(),
-  archivedAt: isoDateTimeString.nullable(),
-  activeVersion: templateVersionSummarySchema.nullable(),
-  versionCount: z.number().int().min(0),
+  title: z.string().min(1),
+  category: z.enum(CAPTION_TEMPLATE_CATEGORIES),
+  body: z.string().min(1),
+  isDefault: z.boolean(),
   createdAt: isoDateTimeString,
   updatedAt: isoDateTimeString,
 });
 
-export const templateListResponseSchema = z.object({
-  items: z.array(templateSummarySchema),
-  total: z.number().int().min(0),
-  page: z.number().int().min(1),
-  pageSize: z.number().int().min(1),
+export const captionTemplatesListResponseSchema = z.object({
+  templates: z.array(captionTemplateDtoSchema),
 });
 
-export const creativeAgentSummarySchema: z.ZodType<CreativeAgentSummary> = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  machineLabel: z.string().min(1),
-  tokenPrefix: z.string().min(1),
-  status: z.enum(CREATIVE_AGENT_STATUSES),
-  agentVersion: z.string().nullable(),
-  affinityVersion: z.string().nullable(),
-  lastHeartbeatAt: isoDateTimeString.nullable(),
-  revokedAt: isoDateTimeString.nullable(),
-  revocationReason: z.string().nullable(),
-  createdAt: isoDateTimeString,
+export const designExportsListResponseSchema = z.object({
+  exports: z.array(exportRecordSummarySchema),
 });
 
-export const creativeAgentsListResponseSchema = z.object({
-  agents: z.array(creativeAgentSummarySchema),
+export const exportApprovalResponseSchema = z.object({
+  exportRecord: exportRecordSummarySchema,
 });
 
 // ---------------------------------------------------------------------------
@@ -744,7 +683,6 @@ export const eventSyncRemindersResponseSchema = z.object({
 export const dashboardSnapshotResponseSchema: z.ZodType<DashboardSnapshotResponse> =
   z.object({
     activeMembersCount: z.number().int().min(0),
-    activeTemplatesCount: z.number().int().min(0),
     birthdayCounts: birthdayOverviewCountsSchema,
     upcomingBirthdays: z.array(birthdayCalendarMemberItemSchema),
     unreadNotificationsCount: z.number().int().min(0),

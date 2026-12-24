@@ -11,6 +11,7 @@
  * - All temporary private files are purged cleanly on logout/revocation.
  */
 
+import { Share } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 
 export const TEMP_EXPORTS_DIR_NAME = 'crelune-exports';
@@ -31,6 +32,12 @@ export type PickFileOutcome =
 export type ExportPreviewOutcome =
   | { status: 'opened'; localUri: string }
   | { status: 'cannot_preview'; message: string }
+  | { status: 'unavailable'; message: string }
+  | { status: 'error'; message: string };
+
+export type ExportShareOutcome =
+  | { status: 'shared'; localUri: string }
+  | { status: 'dismissed' }
   | { status: 'unavailable'; message: string }
   | { status: 'error'; message: string };
 
@@ -193,6 +200,73 @@ export async function downloadAndPreviewPrivateExport(options: {
       status: 'error',
       message:
         'Unable to download or open this deliverable right now. Check your connection and try again.',
+    };
+  }
+}
+
+/**
+ * Downloads an authenticated private design export into the app-private cache
+ * directory and invokes the native OS share sheet (e.g., WhatsApp, Instagram, Files)
+ * with an optional post caption. Never marks the design job as published.
+ */
+export async function sharePrivateExport(options: {
+  url: string;
+  accessToken: string;
+  fileName: string;
+  mimeType: string;
+  title: string;
+  caption?: string | null;
+}): Promise<ExportShareOutcome> {
+  if (!isNativeExportPreviewAvailable() || typeof Share?.share !== 'function') {
+    return {
+      status: 'unavailable',
+      message:
+        'Native sharing is not available in this environment. Download the flyer from CRELUNE Web to share.',
+    };
+  }
+
+  try {
+    const exportsDir = new Directory(Paths.cache, TEMP_EXPORTS_DIR_NAME);
+    if (!exportsDir.exists) {
+      exportsDir.create({ intermediates: true, idempotent: true });
+    }
+
+    const safeName = sanitizeSafeFileName(options.fileName, 'crelune-flyer');
+    const targetFile = new File(exportsDir, safeName);
+
+    const downloaded = await File.downloadFileAsync(options.url, targetFile, {
+      idempotent: true,
+      headers: {
+        Authorization: `Bearer ${options.accessToken}`,
+        'X-Crelune-Client': 'mobile',
+      },
+    });
+
+    const trimmedCaption = options.caption?.trim();
+    const shareResult = await Share.share({
+      title: options.title,
+      url: downloaded.uri,
+      message: trimmedCaption || `${options.title}`,
+    });
+
+    if (shareResult.action === Share.dismissedAction) {
+      return { status: 'dismissed' };
+    }
+
+    return { status: 'shared', localUri: downloaded.uri };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    if (/401|403/.test(message)) {
+      return {
+        status: 'error',
+        message:
+          'Session authorization expired while downloading the flyer. Refresh and try again.',
+      };
+    }
+    return {
+      status: 'error',
+      message:
+        'Unable to share this flyer right now. Check your connection and try again.',
     };
   }
 }

@@ -9,7 +9,10 @@ import {
   validateReminderLeadDays,
   type LeapDayPolicy,
 } from '../domain/birthday-date.js';
-import type { DesignJobStatus } from '../domain/design-job.js';
+import {
+  DESIGN_PRIORITIES,
+  type DesignJobStatus,
+} from '../domain/design-job.js';
 import { memberIdParamSchema } from './member.js';
 
 export const BIRTHDAY_PREP_STATUSES = [
@@ -149,6 +152,7 @@ export interface BirthdayOverviewCounts {
   monthCount: number;
   upcomingCount: number;
   awaitingPrepCount: number;
+  missingPhotoUpcomingCount?: number;
 }
 
 export interface OwnerBirthdayPreferencesDto {
@@ -254,4 +258,45 @@ export const birthdayPreferencesUpdateSchema = z
 export type BirthdayPreferencesUpdateInput = z.infer<
   typeof birthdayPreferencesUpdateSchema
 >;
+
+export const batchCreateBirthdayFlyersSchema = z
+  .object({
+    scope: z.enum(['upcoming30d', 'month']).default('upcoming30d'),
+    month: z.number().int().min(1).max(12).optional(),
+    year: z.number().int().min(2000).max(2200).optional(),
+    priority: z.enum(DESIGN_PRIORITIES).default('NORMAL'),
+    initialStatus: z.enum(['DRAFT', 'PENDING']).default('PENDING'),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.scope === 'month') {
+      if (data.month === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['month'],
+          message: 'Month is required when scope is "month".',
+        });
+      }
+      if (data.year === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['year'],
+          message: 'Year is required when scope is "month".',
+        });
+      }
+    }
+  });
+
+export type BatchCreateBirthdayFlyersInput = z.infer<
+  typeof batchCreateBirthdayFlyersSchema
+>;
+
+export interface BatchCreateBirthdayFlyersResult {
+  scope: 'upcoming30d' | 'month';
+  eligibleCount: number;
+  createdCount: number;
+  skippedExistingCount: number;
+  missingPhotoCount: number;
+  createdJobIds: string[];
+}
 

@@ -4,9 +4,13 @@ import {
   isRetryableQueryError,
 } from '@/api/client';
 import {
+  batchCreateBirthdayFlyersResponseSchema,
   birthdayOverviewResponseSchema,
+  captionTemplatesListResponseSchema,
   dashboardSnapshotResponseSchema,
   designJobListResponseSchema,
+  exportRecordSummarySchema,
+  flyerGalleryResponseSchema,
   memberListResponseSchema,
   notificationListResponseSchema,
 } from '@/api/schemas';
@@ -255,11 +259,11 @@ describe('CRELUNE Mobile — Shared API Client, Strict Schemas, Photo Validation
     expect((fetchMock.mock.calls[0]?.[1] as { method: string }).method).toBe('PATCH');
 
     fetchMock.mockResolvedValueOnce(
-      mockJsonRes(200, { items: [], total: 0, page: 1, pageSize: 24 })
+      mockJsonRes(200, { exports: [] })
     );
-    await client.fetchTemplates({ includeArchived: false, pageSize: 24 });
+    await client.fetchDesignExports('job_synth_0001');
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      'https://api.crelune.test/api/templates?pageSize=24'
+      'https://api.crelune.test/api/designs/job_synth_0001/exports'
     );
   });
 
@@ -455,5 +459,93 @@ describe('CRELUNE Mobile — Shared API Client, Strict Schemas, Photo Validation
         href: 'https://evil.example/steal',
       })
     ).toBeNull();
+  });
+
+  it('validates designer workflow upgrade schemas (batch flyers, captions, variant metadata, gallery)', () => {
+    expect(
+      batchCreateBirthdayFlyersResponseSchema.safeParse({
+        result: {
+          scope: 'upcoming30d',
+          eligibleCount: 4,
+          createdCount: 2,
+          skippedExistingCount: 2,
+          missingPhotoCount: 1,
+          createdJobIds: ['job_1', 'job_2'],
+        },
+      }).success
+    ).toBe(true);
+
+    expect(
+      captionTemplatesListResponseSchema.safeParse({
+        templates: [
+          {
+            id: 'cap_12345678',
+            title: 'Warm Blessing',
+            category: 'BIRTHDAY',
+            body: 'Happy Birthday, {{name}}!',
+            isDefault: true,
+            createdAt: '2026-12-24T00:00:00.000Z',
+            updatedAt: '2026-12-24T00:00:00.000Z',
+          },
+        ],
+      }).success
+    ).toBe(true);
+
+    expect(
+      exportRecordSummarySchema.safeParse({
+        id: 'exp_12345678',
+        designJobId: 'job_12345678',
+        format: 'PNG',
+        mimeType: 'image/png',
+        byteSize: 12345,
+        sha256: 'a'.repeat(64),
+        widthPx: 1080,
+        heightPx: 1350,
+        resolutionDpi: 300,
+        isApprovedForPublish: true,
+        ownerApprovedAt: '2026-12-24T00:00:00.000Z',
+        publishedAt: null,
+        variantLabel: 'Instagram Feed (4:5)',
+        revisionNote: 'Corrected date',
+        isFinal: true,
+        createdAt: '2026-12-24T00:00:00.000Z',
+      }).success
+    ).toBe(true);
+
+    expect(
+      flyerGalleryResponseSchema.safeParse({
+        items: [
+          {
+            exportId: 'exp_12345678',
+            designJobId: 'job_12345678',
+            jobTitle: 'Sunday Service',
+            category: 'SERVICE_FLYER',
+            jobStatus: 'EXPORTED',
+            memberId: null,
+            memberName: null,
+            eventId: null,
+            eventTitle: null,
+            format: 'PNG',
+            mimeType: 'image/png',
+            byteSize: 12345,
+            widthPx: 1080,
+            heightPx: 1350,
+            variantLabel: 'Instagram Feed (4:5)',
+            revisionNote: 'Final master',
+            isFinal: true,
+            isApprovedForPublish: false,
+            createdAt: '2026-12-24T00:00:00.000Z',
+          },
+        ],
+        pagination: {
+          page: 1,
+          limit: 24,
+          total: 1,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      }).success
+    ).toBe(true);
   });
 });

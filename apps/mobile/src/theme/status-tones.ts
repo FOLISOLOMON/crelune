@@ -12,8 +12,6 @@ import {
   EVENT_MATERIAL_STATUS_LABELS,
   EVENT_STATUS_LABELS,
   type BirthdayPrepStatus,
-  type CreativeAgentStatus,
-  type CreativeDispatchStatus,
   type DesignJobStatus,
   type DesignPriority,
   type EventMaterialStatus,
@@ -138,40 +136,17 @@ export function getDesignPriorityMeta(priority: DesignPriority): {
   }
 }
 
-export function getCreativeDispatchStatusMeta(status: CreativeDispatchStatus): {
+export function getDeviceStatusMeta(status: 'ACTIVE' | 'REVOKED'): {
   label: string;
   tone: StatusTone;
 } {
-  switch (status) {
-    case 'QUEUED':
-      return { label: 'Queued', tone: 'neutral' };
-    case 'CLAIMED':
-      return { label: 'Claimed', tone: 'info' };
-    case 'DOWNLOADING_ASSETS':
-      return { label: 'Downloading Assets', tone: 'info' };
-    case 'OPENING_TEMPLATE':
-      return { label: 'Opening Template', tone: 'primary' };
-    case 'READY_FOR_ARTIST':
-      return { label: 'Ready in Affinity', tone: 'warning' };
-    case 'EXPORTING':
-      return { label: 'Exporting', tone: 'info' };
-    case 'EXPORTED':
-      return { label: 'Exported', tone: 'info' };
-    case 'FAILED':
-      return { label: 'Failed', tone: 'error' };
-    case 'CANCELLED':
-      return { label: 'Cancelled', tone: 'neutral' };
-  }
-}
-
-export function getDeviceOrAgentStatusMeta(
-  status: 'ACTIVE' | 'REVOKED' | CreativeAgentStatus
-): { label: string; tone: StatusTone } {
   if (status === 'ACTIVE') {
     return { label: 'Active', tone: 'success' };
   }
   return { label: 'Revoked', tone: 'error' };
 }
+
+export const getDeviceOrAgentStatusMeta = getDeviceStatusMeta;
 
 export function getEventStatusMeta(status: EventStatus): {
   label: string;

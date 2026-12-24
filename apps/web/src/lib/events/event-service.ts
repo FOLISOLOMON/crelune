@@ -1080,7 +1080,7 @@ export async function createDesignJobForMaterial(
       materialRow: updatedMaterial,
       designJobId: createdJob.id,
     };
-  });
+  }, { timeout: 15_000, maxWait: 5_000 });
 
   return {
     material: mapEventMaterial(result.materialRow),

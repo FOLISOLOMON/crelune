@@ -1,22 +1,21 @@
 import type {
   ApproveExportForPublishInput,
-  CreateCreativeJobDispatchInput,
   CreateDesignJobInput,
   CreateExportRecordInput,
   CreateExportUploadIntentInput,
-  CreativeJobDispatchSummary,
   CreativeUploadIntentSummary,
   DesignJobDetail,
   DesignJobListQuery,
-  DesignJobPreparationSnapshot,
   DesignJobStatus,
   DesignJobSummary,
   ExportRecordSummary,
-  JobPrepManifest,
+  FlyerGalleryQuery,
+  FlyerGalleryResponse,
   MemberPaginationMeta,
   PresignedUploadTarget,
   TransitionDesignJobInput,
   UpdateDesignJobInput,
+  UpdateExportMetadataInput,
 } from '@crelune/shared';
 
 export class DesignApiError extends Error {
@@ -155,100 +154,40 @@ export async function transitionDesignJobRequest(
   return body.job as DesignJobDetail;
 }
 
-export async function fetchDesignJobPreparationRequest(
+export async function fetchDesignExportsRequest(
   jobId: string,
   signal?: AbortSignal
-): Promise<DesignJobPreparationSnapshot> {
-  const res = await fetch(
-    `/api/designs/${encodeURIComponent(jobId)}/preparation`,
-    {
-      method: 'GET',
-      credentials: 'same-origin',
-      signal,
-    }
-  );
+): Promise<ExportRecordSummary[]> {
+  const res = await fetch(`/api/designs/${encodeURIComponent(jobId)}/exports`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    signal,
+  });
   const body = await readJsonSafely(res);
   if (!res.ok) {
-    throw buildError(res, body, 'Unable to load job preparation snapshot.');
+    throw buildError(res, body, 'Unable to load finished flyer deliverables.');
   }
-  return body.preparation as DesignJobPreparationSnapshot;
+  return (body.exports ?? []) as ExportRecordSummary[];
 }
 
-export async function createCreativeDispatchRequest(
-  jobId: string,
-  payload: CreateCreativeJobDispatchInput
-): Promise<{
-  dispatch: CreativeJobDispatchSummary;
-  manifest: JobPrepManifest;
-  idempotentReplay: boolean;
-}> {
-  const res = await fetch(
-    `/api/designs/${encodeURIComponent(jobId)}/dispatches`,
-    {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }
-  );
-  const body = await readJsonSafely(res);
-  if (!res.ok) {
-    throw buildError(res, body, 'Unable to prepare creative job dispatch.');
-  }
-  return body as {
-    dispatch: CreativeJobDispatchSummary;
-    manifest: JobPrepManifest;
-    idempotentReplay: boolean;
-  };
-}
+export async function uploadBytesToPresignedUrl(
+  target: PresignedUploadTarget,
+  bytes: ArrayBuffer
+): Promise<void> {
+  const res = await fetch(target.url, {
+    method: target.method,
+    headers: {
+      'Content-Type': target.requiredHeaders['content-type'],
+    },
+    body: bytes,
+  });
 
-export async function cancelCreativeDispatchRequest(
-  jobId: string,
-  dispatchId: string,
-  reason?: string
-): Promise<CreativeJobDispatchSummary> {
-  const res = await fetch(
-    `/api/designs/${encodeURIComponent(jobId)}/dispatches/${encodeURIComponent(
-      dispatchId
-    )}/cancel`,
-    {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(reason ? { reason } : {}),
-    }
-  );
-  const body = await readJsonSafely(res);
   if (!res.ok) {
-    throw buildError(res, body, 'Unable to cancel creative dispatch.');
+    throw new DesignApiError(
+      'Direct file upload to private storage failed. Please retry.',
+      res.status
+    );
   }
-  return body.dispatch as CreativeJobDispatchSummary;
-}
-
-export async function recoverCreativeDispatchRequest(
-  jobId: string,
-  dispatchId: string,
-  reason: string
-): Promise<CreativeJobDispatchSummary> {
-  const res = await fetch(
-    `/api/designs/${encodeURIComponent(jobId)}/dispatches/${encodeURIComponent(
-      dispatchId
-    )}/recover`,
-    {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        reason,
-        confirmPreserveLocalWork: true,
-      }),
-    }
-  );
-  const body = await readJsonSafely(res);
-  if (!res.ok) {
-    throw buildError(res, body, 'Unable to release and requeue creative dispatch.');
-  }
-  return body.dispatch as CreativeJobDispatchSummary;
 }
 
 export async function createExportUploadIntentRequest(
@@ -269,7 +208,7 @@ export async function createExportUploadIntentRequest(
   );
   const body = await readJsonSafely(res);
   if (!res.ok) {
-    throw buildError(res, body, 'Unable to initialize export upload.');
+    throw buildError(res, body, 'Unable to initialize flyer upload.');
   }
   return body as {
     intent: CreativeUploadIntentSummary;
@@ -289,7 +228,7 @@ export async function completeExportRecordRequest(
   });
   const body = await readJsonSafely(res);
   if (!res.ok) {
-    throw buildError(res, body, 'Unable to verify and register export file.');
+    throw buildError(res, body, 'Unable to verify and save flyer file.');
   }
   return body as { exportRecord: ExportRecordSummary; idempotentReplay: boolean };
 }
@@ -317,3 +256,54 @@ export async function setExportPublishApprovalRequest(
   return body.exportRecord as ExportRecordSummary;
 }
 
+export async function updateExportMetadataRequest(
+  jobId: string,
+  exportId: string,
+  payload: UpdateExportMetadataInput
+): Promise<ExportRecordSummary> {
+  const res = await fetch(
+    `/api/designs/${encodeURIComponent(jobId)}/exports/${encodeURIComponent(
+      exportId
+    )}`,
+    {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }
+  );
+  const body = await readJsonSafely(res);
+  if (!res.ok) {
+    throw buildError(res, body, 'Unable to update flyer metadata.');
+  }
+  return body.exportRecord as ExportRecordSummary;
+}
+
+export async function fetchFlyerGalleryRequest(
+  query: Partial<FlyerGalleryQuery>,
+  signal?: AbortSignal
+): Promise<FlyerGalleryResponse> {
+  const params = new URLSearchParams();
+  if (query.q && query.q.trim().length > 0) params.set('q', query.q.trim());
+  if (query.category) params.set('category', query.category);
+  if (query.approval) params.set('approval', query.approval);
+  if (query.memberId) params.set('memberId', query.memberId);
+  if (query.year !== undefined) params.set('year', String(query.year));
+  if (query.page !== undefined) params.set('page', String(query.page));
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+
+  const qs = params.toString();
+  const res = await fetch(
+    qs ? `/api/designs/gallery?${qs}` : '/api/designs/gallery',
+    {
+      method: 'GET',
+      credentials: 'same-origin',
+      signal,
+    }
+  );
+  const body = await readJsonSafely(res);
+  if (!res.ok) {
+    throw buildError(res, body, 'Failed to load flyer gallery.');
+  }
+  return body as unknown as FlyerGalleryResponse;
+}

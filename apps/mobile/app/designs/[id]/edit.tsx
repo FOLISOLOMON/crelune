@@ -176,7 +176,6 @@ export default function EditDesignJobScreen() {
           mode="edit"
           initialValues={initialValues}
           initialLinkedMember={job.member}
-          initialTemplateBinding={job.templateBinding ?? null}
           submitLabel="Save Changes"
           isSubmitting={updateMutation.isPending}
           serverError={serverError}

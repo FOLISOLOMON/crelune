@@ -1,4 +1,4 @@
-﻿# CRELUNE
+# CRELUNE
 ## Product Master Specification
 **Document Version:** 1.0  
 **Project Status:** Planning and Architecture  
@@ -7,6 +7,9 @@
 **Primary Creative Application:** Affinity 3.3  
 **Development Platform:** Google Antigravity  
 **Product Category:** Creative and Media Operations Software
+
+> [!IMPORTANT]
+> **Scope Revision (2026-12-24 — ADR 017):** Per explicit Product Owner decision, **Affinity 3.3 integration, PSD/template automation, the Windows Creative Agent, and the Asset Library placeholder have been retired and removed** from the repository. CRELUNE now focuses on **church birthday, events, and flyer management** across Web and Mobile, keeping manual finished-flyer uploads (`PNG`/`JPEG`/`PDF`), private previews, and explicit publish approval (`ExportRecord`). See [`docs/TECHNICAL_DECISIONS.md`](./TECHNICAL_DECISIONS.md) (ADR 017) for details.
 
 ---
 

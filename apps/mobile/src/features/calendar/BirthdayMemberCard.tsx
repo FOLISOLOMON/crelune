@@ -133,6 +133,14 @@ export function BirthdayMemberCard({
                 accessibilityLabel={`Leap-day observed on ${headlineDate} for February 29 birthday`}
               />
             ) : null}
+            {!item.hasPhoto ? (
+              <StatusChip
+                testID={`${testIDPrefix}-no-photo-chip-${item.memberId}`}
+                label="No photo"
+                tone="warning"
+                accessibilityLabel={`${displayName} is missing a profile photo`}
+              />
+            ) : null}
           </View>
         </View>
 

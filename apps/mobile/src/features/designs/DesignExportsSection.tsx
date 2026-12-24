@@ -8,25 +8,24 @@ import {
   Text,
   View,
 } from 'react-native';
-import type {
-  DesignJobPreparationSnapshot,
-  DesignJobStatus,
-  ExportRecordSummary,
+import {
+  canTransitionDesignJobStatus,
+  type DesignJobStatus,
+  type ExportRecordSummary,
 } from '@crelune/shared';
 import {
-  AlertCircle,
-  AlertTriangle,
   CheckCircle2,
   Download,
   FileText,
   Maximize2,
-  Monitor,
+  Share2,
   ShieldCheck,
   X,
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mobileApiClient, mobileSessionManager } from '@/auth/runtime';
 import { AuthenticatedImage } from '@/components/ui/AuthenticatedImage';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { StatusBanner, type BannerTone } from '@/components/ui/StatusBanner';
@@ -44,8 +43,8 @@ import {
 import {
   downloadAndPreviewPrivateExport,
   isNativeExportPreviewAvailable,
+  sharePrivateExport,
 } from '@/platform/file-system';
-import { getCreativeDispatchStatusMeta } from '@/theme/status-tones';
 import {
   colors,
   fontFamily,
@@ -60,7 +59,7 @@ export interface DesignExportsSectionProps {
   designJobId: string;
   jobTitle: string;
   jobStatus: DesignJobStatus;
-  preparation: DesignJobPreparationSnapshot | undefined;
+  exports: ExportRecordSummary[] | undefined;
   isLoading: boolean;
   isError: boolean;
   errorMessage: string | null;
@@ -70,6 +69,8 @@ export interface DesignExportsSectionProps {
   approvalError: string | null;
   onDismissApprovalError: () => void;
   onToggleExportApproval: (exportId: string, nextApproved: boolean) => void;
+  shareCaption?: string | null;
+  onConfirmPublishAfterShare?: () => void;
 }
 
 interface ViewerNoticeState {
@@ -78,14 +79,11 @@ interface ViewerNoticeState {
   message: string;
 }
 
-const DEFAULT_DESKTOP_STUDIO_NOTICE =
-  'Affinity 3.3 editing, PSD and native .afdesign layer editing, template uploads, and Windows Creative Agent execution run on your Windows studio workstation or CRELUNE Web.';
-
 export function DesignExportsSection({
   designJobId,
   jobTitle,
   jobStatus,
-  preparation,
+  exports: exportsProp,
   isLoading,
   isError,
   errorMessage,
@@ -95,10 +93,14 @@ export function DesignExportsSection({
   approvalError,
   onDismissApprovalError,
   onToggleExportApproval,
+  shareCaption,
+  onConfirmPublishAfterShare,
 }: DesignExportsSectionProps) {
   const [previewModalExport, setPreviewModalExport] =
     useState<ExportRecordSummary | null>(null);
   const [openingExportId, setOpeningExportId] = useState<string | null>(null);
+  const [sharingExportId, setSharingExportId] = useState<string | null>(null);
+  const [showPublishPrompt, setShowPublishPrompt] = useState(false);
   const [viewerNotice, setViewerNotice] = useState<ViewerNoticeState | null>(
     null
   );
@@ -169,21 +171,87 @@ export function DesignExportsSection({
     }
   };
 
-  const exportsList = preparation?.exports ?? [];
-  const dispatches = preparation?.dispatches ?? [];
-  const issues = preparation?.issues ?? [];
-  const warnings = preparation?.warnings ?? [];
-  const desktopNoticeText =
-    preparation?.manualFallback.notice?.trim() || DEFAULT_DESKTOP_STUDIO_NOTICE;
+  const handleShareExport = async (exp: ExportRecordSummary) => {
+    if (sharingExportId) return;
+
+    if (!isOnline) {
+      setViewerNotice({
+        exportId: exp.id,
+        tone: 'warning',
+        message: 'You are offline. Reconnect to download and share this flyer.',
+      });
+      return;
+    }
+
+    setSharingExportId(exp.id);
+    setViewerNotice(null);
+
+    try {
+      const creds =
+        await mobileSessionManager.ensureFreshCredentials('proactive');
+      const filePath = getDesignExportFilePath(designJobId, exp.id);
+      const outcome = await sharePrivateExport({
+        url: `${mobileApiClient.getBaseUrl()}${filePath}`,
+        accessToken: creds.accessToken,
+        fileName: buildExportFileName(jobTitle, exp),
+        mimeType: exp.mimeType,
+        title: `${jobTitle} (${exp.format})`,
+        caption: shareCaption ?? null,
+      });
+
+      if (outcome.status === 'shared') {
+        if (
+          onConfirmPublishAfterShare &&
+          canTransitionDesignJobStatus(jobStatus, 'PUBLISHED')
+        ) {
+          setShowPublishPrompt(true);
+        } else {
+          setViewerNotice({
+            exportId: exp.id,
+            tone: 'info',
+            message: 'Flyer shared. Status was not changed automatically.',
+          });
+        }
+      } else if (outcome.status === 'unavailable') {
+        setViewerNotice({
+          exportId: exp.id,
+          tone: 'info',
+          message: outcome.message,
+        });
+      } else if (outcome.status === 'error') {
+        setViewerNotice({
+          exportId: exp.id,
+          tone: 'error',
+          message: outcome.message,
+        });
+      }
+    } catch (err) {
+      const described = describeDesignApiError(
+        err,
+        'Unable to authenticate download for sharing. Please retry.',
+        isOnline
+      );
+      setViewerNotice({
+        exportId: exp.id,
+        tone: 'error',
+        message: described.message,
+      });
+    } finally {
+      setSharingExportId(null);
+    }
+  };
+
+  const exportsList = exportsProp ?? [];
+  const hasLoadedExports = exportsProp !== undefined;
 
   return (
     <View style={styles.rootStack}>
       {/* Deliverables & Publish Approval */}
       <View style={styles.sectionBlock} testID="design-exports-section">
         <SectionHeader
-          title="Exported Deliverables"
+          title="Finished Flyers & Deliverables"
           meta={
-            preparation
+            hasLoadedExports
               ? `${exportsList.length} file${exportsList.length === 1 ? '' : 's'}`
               : undefined
           }
@@ -199,32 +267,30 @@ export function DesignExportsSection({
           />
         ) : null}
 
-        {isLoading && !preparation ? (
+        {isLoading && !hasLoadedExports ? (
           <SurfaceCard style={styles.loadingCard}>
             <ActivityIndicator size="small" color={colors.primary.DEFAULT} />
             <Text style={typography.secondary}>
-              Loading exports and studio preparation status…
+              Loading finished flyer deliverables…
             </Text>
           </SurfaceCard>
-        ) : isError && !preparation ? (
+        ) : isError && !hasLoadedExports ? (
           <StatusBanner
-            testID="design-preparation-error"
+            testID="design-exports-error"
             tone={isOnline ? 'error' : 'warning'}
-            title="Unable to load exports & preparation"
+            title="Unable to load finished flyers"
             message={
-              errorMessage ??
-              'Could not load export deliverables or preparation snapshot.'
+              errorMessage ?? 'Could not load uploaded flyer deliverables.'
             }
             actionLabel="Retry"
             onAction={onRetry}
           />
         ) : exportsList.length === 0 ? (
           <SurfaceCard style={styles.emptyCard} testID="design-exports-empty">
-            <Text style={typography.bodyStrong}>No exports uploaded yet</Text>
+            <Text style={typography.bodyStrong}>No flyers uploaded yet</Text>
             <Text style={typography.secondary}>
-              Deliverables exported from Affinity on your Windows studio
-              workstation will appear here for private inspection and owner
-              publish approval.
+              Upload finished PNG, JPEG, or PDF flyers in CRELUNE Web to preview
+              them privately and approve them for publishing here.
             </Text>
           </SurfaceCard>
         ) : (
@@ -253,6 +319,20 @@ export function DesignExportsSection({
                       <View style={styles.formatBadge}>
                         <Text style={styles.formatBadgeText}>{exp.format}</Text>
                       </View>
+                      {exp.variantLabel ? (
+                        <StatusChip
+                          testID={`design-export-variant-chip-${exp.id}`}
+                          label={exp.variantLabel}
+                          tone="neutral"
+                        />
+                      ) : null}
+                      {exp.isFinal ? (
+                        <StatusChip
+                          testID={`design-export-final-chip-${exp.id}`}
+                          label="Final"
+                          tone="success"
+                        />
+                      ) : null}
                       <Text style={typography.caption}>
                         {formatByteSize(exp.byteSize)}
                       </Text>
@@ -271,6 +351,11 @@ export function DesignExportsSection({
 
                   {dimsText ? (
                     <Text style={typography.secondary}>{dimsText}</Text>
+                  ) : null}
+                  {exp.revisionNote ? (
+                    <Text style={typography.caption}>
+                      Note: {exp.revisionNote}
+                    </Text>
                   ) : null}
 
                   {/* Preview Surface */}
@@ -383,6 +468,21 @@ export function DesignExportsSection({
                     />
 
                     <PrimaryButton
+                      testID={`design-export-share-btn-${exp.id}`}
+                      label="Share Flyer"
+                      variant="secondary"
+                      size="sm"
+                      icon={<Share2 size={15} color={colors.text.primary} />}
+                      isLoading={sharingExportId === exp.id}
+                      disabled={!isOnline || Boolean(sharingExportId)}
+                      accessibilityHint="Shares this finished flyer via WhatsApp or other apps without automatically marking it published."
+                      onPress={() => {
+                        void handleShareExport(exp);
+                      }}
+                      style={styles.flexBtn}
+                    />
+
+                    <PrimaryButton
                       testID={`design-export-approve-btn-${exp.id}`}
                       label={
                         exp.isApprovedForPublish
@@ -420,134 +520,6 @@ export function DesignExportsSection({
             })}
           </View>
         )}
-      </View>
-
-      {/* Truthful Read-Only Desktop Studio & Agent Preparation */}
-      <View style={styles.sectionBlock} testID="design-desktop-studio-section">
-        <SectionHeader
-          title="Desktop Studio & Agent"
-          meta="Read-only on mobile"
-        />
-        <SurfaceCard style={styles.studioCard}>
-          <View style={styles.studioHeaderRow}>
-            <View style={styles.studioIconWrap}>
-              <Monitor size={18} color={colors.primary.DEFAULT} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={typography.cardTitle}>
-                Windows Studio Workstation
-              </Text>
-              <Text style={typography.caption}>
-                Desktop creative execution
-              </Text>
-            </View>
-          </View>
-
-          <StatusBanner
-            testID="design-desktop-only-notice"
-            tone="info"
-            message={desktopNoticeText}
-          />
-
-          {/* Preparation Validation Issues & Warnings */}
-          {issues.length > 0 ? (
-            <View style={styles.issueGroup}>
-              <Text style={typography.label}>Preparation Blockers</Text>
-              {issues.map((issue, idx) => (
-                <View
-                  key={`${issue.code}-${idx}`}
-                  style={styles.issueRow}
-                >
-                  <AlertCircle
-                    size={15}
-                    color={colors.status.error.DEFAULT}
-                  />
-                  <Text style={styles.issueErrorText}>{issue.message}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          {warnings.length > 0 ? (
-            <View style={styles.issueGroup}>
-              <Text style={typography.label}>Preparation Notes</Text>
-              {warnings.map((warn, idx) => (
-                <View
-                  key={`${warn.code}-${idx}`}
-                  style={styles.issueRow}
-                >
-                  <AlertTriangle
-                    size={15}
-                    color={colors.status.warning.DEFAULT}
-                  />
-                  <Text style={typography.secondary}>{warn.message}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          {/* Read-only Dispatches */}
-          <View style={styles.dispatchSection}>
-            <Text style={typography.label}>
-              Windows Agent Dispatches ({dispatches.length})
-            </Text>
-
-            {dispatches.length === 0 ? (
-              <Text style={typography.secondary}>
-                No Windows Creative Agent dispatches recorded for this job yet.
-                Manage template pinning and dispatches from CRELUNE Web.
-              </Text>
-            ) : (
-              <View style={styles.dispatchList}>
-                {dispatches.map((dispatch) => {
-                  const statusMeta = getCreativeDispatchStatusMeta(
-                    dispatch.status
-                  );
-                  return (
-                    <View
-                      key={dispatch.id}
-                      testID={`design-dispatch-item-${dispatch.id}`}
-                      style={styles.dispatchRow}
-                    >
-                      <View style={styles.dispatchTopRow}>
-                        <Text style={typography.bodyStrong}>
-                          Manifest v{dispatch.manifestVersion}
-                        </Text>
-                        <StatusChip
-                          label={statusMeta.label}
-                          tone={statusMeta.tone}
-                        />
-                      </View>
-
-                      <Text style={typography.caption}>
-                        Updated {formatIsoTimestamp(dispatch.updatedAt)}
-                      </Text>
-
-                      {dispatch.requiresOwnerIntervention ? (
-                        <StatusBanner
-                          testID={`design-dispatch-intervention-${dispatch.id}`}
-                          tone="warning"
-                          title="Owner attention required on desktop"
-                          message={
-                            dispatch.interventionReason ||
-                            'This dispatch requires review on your Windows workstation or in CRELUNE Web before continuing.'
-                          }
-                        />
-                      ) : null}
-
-                      {dispatch.errorMessage ? (
-                        <StatusBanner
-                          tone="error"
-                          message={dispatch.errorMessage}
-                        />
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-        </SurfaceCard>
       </View>
 
       {/* Full-Screen Zoomable Image Preview Modal */}
@@ -623,6 +595,20 @@ export function DesignExportsSection({
           ) : null}
         </SafeAreaView>
       </Modal>
+
+      <ConfirmDialog
+        testID="design-export-post-share-publish-dialog"
+        visible={showPublishPrompt}
+        title="Flyer Shared — Mark as Published?"
+        message="Sharing never changes a job's status automatically. Confirm if you have finished posting this flyer and want to mark the job as Published."
+        confirmLabel="Mark as Published"
+        cancelLabel="Keep Current Status"
+        onConfirm={() => {
+          setShowPublishPrompt(false);
+          onConfirmPublishAfterShare?.();
+        }}
+        onCancel={() => setShowPublishPrompt(false)}
+      />
     </View>
   );
 }

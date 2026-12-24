@@ -35,8 +35,6 @@ export default function NewDesignJobScreen() {
     memberId?: string | string[];
     category?: string | string[];
     birthdayTargetYear?: string | string[];
-    templateId?: string | string[];
-    templateVersionId?: string | string[];
     dueDate?: string | string[];
     title?: string | string[];
   }>();
@@ -44,8 +42,6 @@ export default function NewDesignJobScreen() {
   const memberIdParam = firstParam(rawParams.memberId);
   const categoryParam = firstParam(rawParams.category);
   const birthdayTargetYearParam = firstParam(rawParams.birthdayTargetYear);
-  const templateIdParam = firstParam(rawParams.templateId);
-  const templateVersionIdParam = firstParam(rawParams.templateVersionId);
   const dueDateParam = firstParam(rawParams.dueDate);
   const titleParam = firstParam(rawParams.title);
 
@@ -55,8 +51,6 @@ export default function NewDesignJobScreen() {
         memberId: memberIdParam,
         category: categoryParam,
         birthdayTargetYear: birthdayTargetYearParam,
-        templateId: templateIdParam,
-        templateVersionId: templateVersionIdParam,
         dueDate: dueDateParam,
         title: titleParam,
       }),
@@ -64,8 +58,6 @@ export default function NewDesignJobScreen() {
       memberIdParam,
       categoryParam,
       birthdayTargetYearParam,
-      templateIdParam,
-      templateVersionIdParam,
       dueDateParam,
       titleParam,
     ]

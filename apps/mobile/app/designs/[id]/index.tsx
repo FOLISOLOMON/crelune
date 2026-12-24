@@ -8,9 +8,12 @@ import {
   View,
 } from 'react-native';
 import {
+  DEFAULT_STARTER_CAPTION_TEMPLATES,
   DESIGN_CATEGORY_LABELS,
   DESIGN_JOB_STATUS_LABELS,
-  type DesignJobPreparationSnapshot,
+  formatCivilDateWithWeekday,
+  renderCaptionTemplate,
+  type ExportRecordSummary,
   type TransitionDesignJobInput,
 } from '@crelune/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,8 +22,6 @@ import {
   ArrowRight,
   Calendar,
   Clock,
-  FileCode2,
-  Layers,
   Pencil,
   Ruler,
   Share2,
@@ -46,12 +47,7 @@ import { DesignTransitionSection } from '@/features/designs/DesignTransitionSect
 import {
   canEditDesignJob,
   describeDesignApiError,
-  formatByteSize,
-  formatCivilDateDisplay,
   formatIsoTimestamp,
-  formatTemplateFormatLabel,
-  formatTemplateStudioLabel,
-  getTemplateInspectionMeta,
 } from '@/features/designs/design-helpers';
 import { useSafeTopEdges } from '@/hooks/useSafeTopEdges';
 import { useAuth } from '@/providers/AuthProvider';
@@ -92,10 +88,17 @@ export default function DesignJobDetailScreen() {
     enabled: isAuthenticated && jobId.length > 0,
   });
 
-  const prepQuery = useQuery({
-    queryKey: queryKeys.designs.preparation(jobId),
-    queryFn: () => mobileApiClient.fetchDesignPreparation(jobId),
+  const exportsQuery = useQuery({
+    queryKey: queryKeys.designs.exports(jobId),
+    queryFn: () => mobileApiClient.fetchDesignExports(jobId),
     enabled: isAuthenticated && jobId.length > 0,
+  });
+
+  const captionTemplatesQuery = useQuery({
+    queryKey: queryKeys.captionTemplates(),
+    queryFn: () => mobileApiClient.fetchCaptionTemplates(),
+    enabled: isAuthenticated,
+    staleTime: 60_000,
   });
 
   const transitionMutation = useMutation({
@@ -127,7 +130,7 @@ export default function DesignJobDetailScreen() {
         err.serverCode === 'INVALID_STATUS_TRANSITION'
       ) {
         void jobQuery.refetch();
-        void prepQuery.refetch();
+        void exportsQuery.refetch();
       }
     },
   });
@@ -149,17 +152,14 @@ export default function DesignJobDetailScreen() {
     },
     onSuccess: async (result) => {
       // Strictly update only the export record — NEVER alter job.status to PUBLISHED
-      queryClient.setQueryData<{ preparation: DesignJobPreparationSnapshot }>(
-        queryKeys.designs.preparation(jobId),
+      queryClient.setQueryData<{ exports: ExportRecordSummary[] }>(
+        queryKeys.designs.exports(jobId),
         (prev) => {
           if (!prev) return prev;
           return {
-            preparation: {
-              ...prev.preparation,
-              exports: prev.preparation.exports.map((exp) =>
-                exp.id === result.exportRecord.id ? result.exportRecord : exp
-              ),
-            },
+            exports: prev.exports.map((exp) =>
+              exp.id === result.exportRecord.id ? result.exportRecord : exp
+            ),
           };
         }
       );
@@ -179,14 +179,13 @@ export default function DesignJobDetailScreen() {
   });
 
   const job = jobQuery.data?.job;
-  const preparation = prepQuery.data?.preparation;
-  const templateBinding = job?.templateBinding ?? preparation?.binding ?? null;
+  const exportsList = exportsQuery.data?.exports;
 
   const canEdit = Boolean(job && canEditDesignJob(job.status));
-  const isRefreshing = jobQuery.isRefetching || prepQuery.isRefetching;
+  const isRefreshing = jobQuery.isRefetching || exportsQuery.isRefetching;
 
   const handleRefresh = () => {
-    void Promise.all([jobQuery.refetch(), prepQuery.refetch()]);
+    void Promise.all([jobQuery.refetch(), exportsQuery.refetch()]);
   };
 
   if (!jobId) {
@@ -277,7 +276,7 @@ export default function DesignJobDetailScreen() {
 
         {job ? (
           (() => {
-            const hasExports = (preparation?.exports?.length ?? 0) > 0;
+            const hasExports = (exportsList?.length ?? 0) > 0;
             const prioritizeProofing =
               hasExports ||
               job.status === 'AWAITING_REVIEW' ||
@@ -285,25 +284,59 @@ export default function DesignJobDetailScreen() {
               job.status === 'EXPORTED' ||
               job.status === 'PUBLISHED';
 
+            const targetCaptionCat =
+              job.category === 'BIRTHDAY_FLYER'
+                ? 'BIRTHDAY'
+                : job.event
+                  ? 'EVENT'
+                  : 'GENERAL';
+            const savedTemplates = captionTemplatesQuery.data?.templates ?? [];
+            const chosenTemplate =
+              savedTemplates.find(
+                (t) => t.category === targetCaptionCat && t.isDefault
+              ) ??
+              savedTemplates.find((t) => t.category === targetCaptionCat) ??
+              DEFAULT_STARTER_CAPTION_TEMPLATES.find(
+                (t) => t.category === targetCaptionCat
+              ) ??
+              DEFAULT_STARTER_CAPTION_TEMPLATES[0];
+            const renderedShareCaption = chosenTemplate
+              ? renderCaptionTemplate(chosenTemplate.body, {
+                  name: job.member?.fullName ?? null,
+                  preferredName: job.member?.preferredName ?? null,
+                  birthdayDate:
+                    job.category === 'BIRTHDAY_FLYER' && job.dueDate
+                      ? formatCivilDateWithWeekday(job.dueDate)
+                      : null,
+                  eventTitle: job.event?.title ?? null,
+                  eventDate: job.event?.startDate
+                    ? formatCivilDateWithWeekday(job.event.startDate)
+                    : null,
+                  eventTime: job.event?.startTime ?? null,
+                  eventLocation: job.event?.location ?? null,
+                  jobTitle: job.title,
+                })
+              : null;
+
             const exportsSection = (
               <DesignExportsSection
                 designJobId={job.id}
                 jobTitle={job.title}
                 jobStatus={job.status}
-                preparation={preparation}
-                isLoading={prepQuery.isPending}
-                isError={prepQuery.isError}
+                exports={exportsList}
+                isLoading={exportsQuery.isPending}
+                isError={exportsQuery.isError}
                 errorMessage={
-                  prepQuery.isError
+                  exportsQuery.isError
                     ? describeDesignApiError(
-                        prepQuery.error,
-                        'Unable to load design preparation and exports.',
+                        exportsQuery.error,
+                        'Unable to load finished flyer deliverables.',
                         isOnline
                       ).message
                     : null
                 }
                 onRetry={() => {
-                  void prepQuery.refetch();
+                  void exportsQuery.refetch();
                 }}
                 isOnline={isOnline}
                 approvingExportId={approvingExportId}
@@ -311,6 +344,13 @@ export default function DesignJobDetailScreen() {
                 onDismissApprovalError={() => setApprovalError(null)}
                 onToggleExportApproval={(exportId, isApprovedForPublish) =>
                   approvalMutation.mutate({ exportId, isApprovedForPublish })
+                }
+                shareCaption={renderedShareCaption}
+                onConfirmPublishAfterShare={() =>
+                  transitionMutation.mutate({
+                    status: 'PUBLISHED',
+                    note: 'Confirmed published after mobile share.',
+                  })
                 }
               />
             );
@@ -334,21 +374,18 @@ export default function DesignJobDetailScreen() {
                 testID="design-brief-metadata-card"
               >
                 <Text accessibilityRole="header" style={typography.sectionTitle}>
-                  Brief, Template & Specifications
+                  Brief & Specifications
                 </Text>
 
                 {/* Specs metadata */}
-                {(job.dueDate ||
-                  job.targetPlatform ||
-                  job.dimensions ||
-                  job.preferredTemplateNote) ? (
+                {(job.dueDate || job.targetPlatform || job.dimensions) ? (
                   <View style={styles.specsList}>
                     {job.dueDate ? (
                       <View style={styles.specRow}>
                         <Calendar size={15} color={colors.text.secondary} />
                         <Text style={typography.label}>Due Date:</Text>
                         <Text style={typography.body}>
-                          {formatCivilDateDisplay(job.dueDate)}
+                          {formatCivilDateWithWeekday(job.dueDate)}
                         </Text>
                       </View>
                     ) : null}
@@ -369,59 +406,6 @@ export default function DesignJobDetailScreen() {
                           {job.dimensions}
                         </Text>
                       </View>
-                    ) : null}
-                    {job.preferredTemplateNote ? (
-                      <View style={styles.specRow}>
-                        <Layers size={15} color={colors.text.secondary} />
-                        <Text style={typography.label}>Template Note:</Text>
-                        <Text style={[typography.body, styles.flex]}>
-                          {job.preferredTemplateNote}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                ) : null}
-
-                {/* Pinned Template Summary (borderless tonal well) */}
-                {templateBinding ? (
-                  <View
-                    testID="design-detail-template-binding"
-                    style={styles.templateBindingBox}
-                  >
-                    <View style={styles.templateBindingHeader}>
-                      <FileCode2 size={16} color={colors.primary.DEFAULT} />
-                      <Text style={[typography.cardTitle, styles.flex]}>
-                        {templateBinding.templateName}
-                      </Text>
-                      <StatusChip
-                        label={
-                          getTemplateInspectionMeta(
-                            templateBinding.inspectionStatus
-                          ).label
-                        }
-                        tone={
-                          getTemplateInspectionMeta(
-                            templateBinding.inspectionStatus
-                          ).tone
-                        }
-                      />
-                    </View>
-                    <Text style={typography.caption}>
-                      v{templateBinding.versionNumber} ·{' '}
-                      {formatTemplateFormatLabel(templateBinding.format)} ·{' '}
-                      {formatTemplateStudioLabel(
-                        templateBinding.templateStudioType
-                      )}{' '}
-                      · {formatByteSize(templateBinding.byteSize)}
-                    </Text>
-
-                    {templateBinding.isPinnedToOlderVersion ? (
-                      <StatusBanner
-                        testID="design-detail-older-template-warning"
-                        tone="warning"
-                        title="Pinned to an older template version"
-                        message="A newer version of this template is active. Review or update version pinning in CRELUNE Web before dispatching if needed."
-                      />
                     ) : null}
                   </View>
                 ) : null}
@@ -514,7 +498,7 @@ export default function DesignJobDetailScreen() {
                       ? ` · ${job.birthdayTargetYear}`
                       : ''}
                     {job.dueDate
-                      ? ` · Due ${formatCivilDateDisplay(job.dueDate)}`
+                      ? ` · Due ${formatCivilDateWithWeekday(job.dueDate)}`
                       : ''}
                   </Text>
 

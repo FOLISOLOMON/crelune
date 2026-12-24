@@ -13,7 +13,6 @@ import {
 } from '../domain/design-job.js';
 import { parseCivilDateIso } from '../domain/birthday-date.js';
 import { memberIdParamSchema } from './member.js';
-import type { DesignJobTemplateBindingSummary } from './creative-agent.js';
 import type { LinkedEventSummary } from './event.js';
 
 export const DESIGN_JOB_TITLE_MAX_LENGTH = 160;
@@ -114,12 +113,6 @@ export const createDesignJobSchema = z
       DESIGN_JOB_SHORT_FIELD_MAX_LENGTH,
       'Target platform'
     ),
-    preferredTemplateNote: preprocessOptionalTrimmedString(
-      DESIGN_JOB_SHORT_FIELD_MAX_LENGTH,
-      'Preferred template'
-    ),
-    templateId: optionalMemberIdSchema,
-    templateVersionId: optionalMemberIdSchema,
     referenceNotes: preprocessOptionalTrimmedString(
       DESIGN_JOB_TEXT_MAX_LENGTH,
       'Reference notes'
@@ -132,14 +125,6 @@ export const createDesignJobSchema = z
   })
   .strict()
   .superRefine((data, ctx) => {
-    if (data.templateVersionId && !data.templateId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['templateVersionId'],
-        message: 'A template must be selected before pinning a template version.',
-      });
-    }
-
     if (data.category === 'BIRTHDAY_FLYER') {
       if (!data.memberId) {
         ctx.addIssue({
@@ -197,12 +182,6 @@ export const updateDesignJobSchema = z
       DESIGN_JOB_SHORT_FIELD_MAX_LENGTH,
       'Target platform'
     ),
-    preferredTemplateNote: preprocessOptionalTrimmedString(
-      DESIGN_JOB_SHORT_FIELD_MAX_LENGTH,
-      'Preferred template'
-    ),
-    templateId: optionalMemberIdSchema,
-    templateVersionId: optionalMemberIdSchema,
     referenceNotes: preprocessOptionalTrimmedString(
       DESIGN_JOB_TEXT_MAX_LENGTH,
       'Reference notes'
@@ -219,14 +198,6 @@ export const updateDesignJobSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'At least one design job field must be updated.',
-      });
-    }
-
-    if (data.templateVersionId && data.templateId === null) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['templateVersionId'],
-        message: 'Cannot pin a template version while clearing the template.',
       });
     }
 
@@ -339,8 +310,6 @@ export interface DesignJobSummary {
   eventId?: string | null;
   event?: LinkedEventSummary | null;
   birthdayTargetYear: number | null;
-  templateId?: string | null;
-  templateVersionId?: string | null;
   targetPlatform: string | null;
   dimensions: string | null;
   dueDate: string | null;
@@ -363,10 +332,8 @@ export interface DesignJobHistoryEntry {
 
 export interface DesignJobDetail extends DesignJobSummary {
   requiredText: string | null;
-  preferredTemplateNote: string | null;
   referenceNotes: string | null;
   notes: string | null;
-  templateBinding?: DesignJobTemplateBindingSummary | null;
   history: DesignJobHistoryEntry[];
 }
 

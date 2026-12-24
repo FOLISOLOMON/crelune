@@ -283,7 +283,6 @@ describe('CRELUNE Mobile — Auth Navigation Gate, Login, Offline & Native Tab S
 
     const snapshot: DashboardSnapshotResponse = {
       activeMembersCount: 42,
-      activeTemplatesCount: 7,
       birthdayCounts: {
         totalWithBirthday: 38,
         todayCount: 1,
@@ -400,7 +399,7 @@ describe('CRELUNE Mobile — Auth Navigation Gate, Login, Offline & Native Tab S
     expect(moreView.getByText('Foli Solomon')).toBeTruthy();
     expect(moreView.getByTestId('more-row-events')).toBeTruthy();
     expect(moreView.getByText('Events & Programmes')).toBeTruthy();
-    expect(moreView.getByText('Asset Library')).toBeTruthy();
+    expect(moreView.queryByText('Asset Library')).toBeNull();
 
     await fireEvent.press(moreView.getByTestId('more-sign-out-button'));
     await fireEvent.press(await moreView.findByTestId('more-sign-out-confirm'));

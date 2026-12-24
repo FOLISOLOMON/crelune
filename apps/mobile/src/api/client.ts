@@ -15,11 +15,13 @@
 
 import type {
   ApproveExportForPublishInput,
+  BatchCreateBirthdayFlyersInput,
   BirthdayOverviewQuery,
   BirthdayOverviewResponse,
   BirthdayPreferencesUpdateInput,
   BirthdayPrepStatusUpdateInput,
   BirthdaySyncSummary,
+  CaptionTemplateCategory,
   CreateDesignFromMaterialInput,
   CreateDesignJobInput,
   CreateEventInput,
@@ -28,12 +30,12 @@ import type {
   DashboardSnapshotResponse,
   DesignJobListQuery,
   EventListQuery,
+  FlyerGalleryQuery,
   MemberListQuery,
   NotificationListQuery,
   NotificationListResponse,
   NotificationPreferencesUpdateInput,
   RevokeMobileDeviceInput,
-  TemplateListQuery,
   TransitionDesignJobInput,
   UpdateDesignJobInput,
   UpdateEventInput,
@@ -44,15 +46,16 @@ import type { z } from 'zod';
 import {
   apiErrorBodySchema,
   authMeResponseSchema,
+  batchCreateBirthdayFlyersResponseSchema,
   birthdayOverviewResponseSchema,
   birthdayPreferencesUpdateResponseSchema,
   birthdayPrepUpdateResponseSchema,
   birthdaySyncSummarySchema,
-  creativeAgentsListResponseSchema,
+  captionTemplatesListResponseSchema,
   dashboardSnapshotResponseSchema,
+  designExportsListResponseSchema,
   designJobDetailResponseSchema,
   designJobListResponseSchema,
-  designJobPreparationResponseSchema,
   eventCreateDesignResponseSchema,
   eventDetailResponseSchema,
   eventListResponseSchema,
@@ -60,6 +63,7 @@ import {
   eventMaterialResponseSchema,
   eventSyncRemindersResponseSchema,
   exportApprovalResponseSchema,
+  flyerGalleryResponseSchema,
   memberArchiveRestoreResponseSchema,
   memberDetailResponseSchema,
   memberListResponseSchema,
@@ -71,7 +75,6 @@ import {
   notificationPreferencesResponseSchema,
   notificationReadAllResponseSchema,
   revokeMobileDeviceResponseSchema,
-  templateListResponseSchema,
   type ApiErrorBody,
 } from '@/api/schemas';
 import {
@@ -669,6 +672,14 @@ export class CreluneApiClient {
     });
   }
 
+  public batchCreateBirthdayFlyers(input: BatchCreateBirthdayFlyersInput) {
+    return this.request('/api/birthdays/batch-create-flyers', {
+      method: 'POST',
+      body: input,
+      schema: batchCreateBirthdayFlyersResponseSchema,
+    });
+  }
+
   public updateBirthdayPreparationStatus(
     memberId: string,
     targetYear: number,
@@ -693,7 +704,7 @@ export class CreluneApiClient {
   }
 
   // -------------------------------------------------------------------------
-  // Stage 6.5 — Designs, Exports, Templates & Agents
+  // Stage 6.5 — Designs & Finished Flyer Deliverables
   // -------------------------------------------------------------------------
 
   public fetchDesignJobs(query: Partial<DesignJobListQuery> = {}) {
@@ -743,10 +754,10 @@ export class CreluneApiClient {
     });
   }
 
-  public fetchDesignPreparation(id: string) {
-    return this.request(`/api/designs/${encodeURIComponent(id)}/preparation`, {
+  public fetchDesignExports(id: string) {
+    return this.request(`/api/designs/${encodeURIComponent(id)}/exports`, {
       method: 'GET',
-      schema: designJobPreparationResponseSchema,
+      schema: designExportsListResponseSchema,
     });
   }
 
@@ -765,26 +776,27 @@ export class CreluneApiClient {
     );
   }
 
-  public fetchTemplates(query: Partial<TemplateListQuery> = {}) {
-    // Omit includeArchived when false due to backend z.coerce.boolean() semantics
+  public fetchFlyerGallery(query: Partial<FlyerGalleryQuery> = {}) {
     const qs = buildQueryString({
       q: query.q,
       category: query.category,
-      studioType: query.studioType,
-      includeArchived: query.includeArchived ? 'true' : undefined,
+      approval: query.approval,
+      memberId: query.memberId,
+      year: query.year,
       page: query.page,
-      pageSize: query.pageSize,
+      limit: query.limit,
     });
-    return this.request(`/api/templates${qs}`, {
+    return this.request(`/api/designs/gallery${qs}`, {
       method: 'GET',
-      schema: templateListResponseSchema,
+      schema: flyerGalleryResponseSchema,
     });
   }
 
-  public fetchCreativeAgents() {
-    return this.request('/api/agents', {
+  public fetchCaptionTemplates(category?: CaptionTemplateCategory) {
+    const qs = buildQueryString({ category });
+    return this.request(`/api/caption-templates${qs}`, {
       method: 'GET',
-      schema: creativeAgentsListResponseSchema,
+      schema: captionTemplatesListResponseSchema,
     });
   }
 

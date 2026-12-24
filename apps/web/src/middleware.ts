@@ -78,27 +78,7 @@ export async function middleware(request: NextRequest) {
     ? await verifySessionTokenEdge(sessionCookie, secretKey)
     : null;
 
-  // 5. Exact public & machine-authenticated route matching with strict method validation
-  const isAgentMachineRoute =
-    (pathname === '/api/agent/heartbeat' && request.method === 'POST') ||
-    (pathname === '/api/agent/jobs/claim' && request.method === 'POST') ||
-    (request.method === 'POST' &&
-      /^\/api\/agent\/dispatches\/[a-zA-Z0-9_-]{1,80}\/status$/.test(pathname)) ||
-    (request.method === 'POST' &&
-      /^\/api\/agent\/dispatches\/[a-zA-Z0-9_-]{1,80}\/lease$/.test(pathname)) ||
-    (request.method === 'GET' &&
-      /^\/api\/agent\/dispatches\/[a-zA-Z0-9_-]{1,80}\/template$/.test(pathname)) ||
-    (request.method === 'GET' &&
-      /^\/api\/agent\/dispatches\/[a-zA-Z0-9_-]{1,80}\/assets\/[a-zA-Z0-9_-]{1,80}$/.test(
-        pathname
-      )) ||
-    (request.method === 'POST' &&
-      /^\/api\/agent\/dispatches\/[a-zA-Z0-9_-]{1,80}\/exports\/upload-intents$/.test(
-        pathname
-      )) ||
-    (request.method === 'POST' &&
-      /^\/api\/agent\/dispatches\/[a-zA-Z0-9_-]{1,80}\/exports$/.test(pathname));
-
+  // 5. Exact public authentication endpoints with strict method validation
   const isMobilePublicAuthRoute =
     (pathname === '/api/mobile/auth/login' && request.method === 'POST') ||
     (pathname === '/api/mobile/auth/refresh' && request.method === 'POST');
@@ -108,7 +88,6 @@ export async function middleware(request: NextRequest) {
     (pathname === '/api/auth/login' && request.method === 'POST') ||
     (pathname === '/api/auth/logout' && request.method === 'POST') ||
     (pathname === '/api/cron/birthday-reminders' && request.method === 'POST') ||
-    isAgentMachineRoute ||
     isMobilePublicAuthRoute;
 
   // 6. If already authenticated with valid web cookie and accessing login, redirect to dashboard

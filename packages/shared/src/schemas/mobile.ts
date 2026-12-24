@@ -216,7 +216,6 @@ export interface MobileAuthSessionResponse {
 
 export interface DashboardSnapshotResponse {
   activeMembersCount: number;
-  activeTemplatesCount: number;
   birthdayCounts: BirthdayOverviewCounts;
   upcomingBirthdays: BirthdayCalendarMemberItem[];
   unreadNotificationsCount: number;

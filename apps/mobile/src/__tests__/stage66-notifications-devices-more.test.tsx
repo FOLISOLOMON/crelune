@@ -12,7 +12,6 @@ import {
 import {
   cleanupTestQueryClients,
   createAuthenticatedSessionManager,
-  makeCreativeAgentSummary,
   makeMobileDeviceSummary,
   makeNotificationItem,
   makeNotificationListResponse,
@@ -532,22 +531,10 @@ describe('Stage 6.6 — Notifications, Preferences, Connected Devices, More Hub 
         revokedAt: '2026-11-20T09:00:00.000Z',
         revocationReason: 'Replaced device',
       });
-      const agent = makeCreativeAgentSummary({
-        id: 'agt_win_01',
-        name: 'Studio Windows Workstation',
-        machineLabel: 'WIN11-STUDIO',
-        status: 'ACTIVE',
-        affinityVersion: '3.3.3.5004',
-        agentVersion: '0.1.0',
-      });
-
       jest.spyOn(mobileApiClient, 'fetchMobileDevices').mockResolvedValue({
         devices: [otherDevice, revokedDevice, currentDevice],
         currentDeviceId: 'dev_current_01',
       });
-      jest
-        .spyOn(mobileApiClient, 'fetchCreativeAgents')
-        .mockResolvedValue({ agents: [agent] });
 
       const revokeSpy = jest
         .spyOn(mobileApiClient, 'revokeMobileDevice')
@@ -571,12 +558,7 @@ describe('Stage 6.6 — Notifications, Preferences, Connected Devices, More Hub 
       ).toBeTruthy();
       expect(queryByTestId('device-current-badge-dev_other_02')).toBeNull();
       expect(queryByTestId('device-revoke-button-dev_old_03')).toBeNull();
-
-      // Read-only Windows Creative Agent section
-      expect(await findByTestId('agents-readonly-notice')).toBeTruthy();
-      expect(await findByText('Studio Windows Workstation')).toBeTruthy();
-      expect(await findByText('WIN11-STUDIO')).toBeTruthy();
-      expect(await findByText('3.3.3.5004')).toBeTruthy();
+      expect(queryByTestId('agents-readonly-notice')).toBeNull();
 
       // Open revoke dialog for other device, then Cancel
       await fireEvent.press(await findByTestId('device-revoke-button-dev_other_02'));
@@ -613,9 +595,6 @@ describe('Stage 6.6 — Notifications, Preferences, Connected Devices, More Hub 
         devices: [currentDevice],
         currentDeviceId: 'dev_current_01',
       });
-      jest
-        .spyOn(mobileApiClient, 'fetchCreativeAgents')
-        .mockResolvedValue({ agents: [] });
 
       const revokeSpy = jest
         .spyOn(mobileApiClient, 'revokeMobileDevice')
@@ -691,13 +670,11 @@ describe('Stage 6.6 — Notifications, Preferences, Connected Devices, More Hub 
       expect(await findByTestId('more-unread-badge')).toBeTruthy();
       expect(await findByText('4')).toBeTruthy();
       expect(await findByText('Events & Programmes')).toBeTruthy();
-      expect(await findByText('Asset Library')).toBeTruthy();
 
       // Verify all hub navigation targets
       const navCases: [string, string][] = [
         ['more-row-notifications', '/notifications'],
         ['more-row-events', '/events'],
-        ['more-row-templates', '/templates'],
         ['more-row-birthday-settings', '/settings/birthdays'],
         ['more-row-notification-settings', '/settings/notifications'],
         ['more-row-devices', '/settings/devices'],
@@ -743,12 +720,12 @@ describe('Stage 6.6 — Notifications, Preferences, Connected Devices, More Hub 
       expect(await findByText(/Hardware-Backed SecureStore/i)).toBeTruthy();
       expect(await findByText(/How Birthdays & Leap Days Work/i)).toBeTruthy();
       expect(
-        await findByText(/Why Affinity Editing Runs on Windows/i)
+        await findByText(/How Flyer Jobs & Deliverables Work/i)
       ).toBeTruthy();
       expect(
         await findByText(/Revoking a Lost or Replaced Phone/i)
       ).toBeTruthy();
-      expect(await findByText(/Upcoming Milestones 7 & 8/i)).toBeTruthy();
+      expect(await findByText(/Church Events & Programmes/i)).toBeTruthy();
     });
   });
 });

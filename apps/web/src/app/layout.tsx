@@ -4,10 +4,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'CRELUNE — Personal Creative & Media Operations Platform',
   description:
-    'Organize members, birthdays, design jobs, templates, and creative operations in one elegant workspace.',
-  icons: {
-    icon: '/favicon.ico',
-  },
+    'Organize church members, birthdays, events, and flyer jobs in one elegant workspace.',
 };
 
 export const viewport: Viewport = {

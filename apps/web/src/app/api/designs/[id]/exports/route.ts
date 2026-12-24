@@ -9,7 +9,36 @@ import {
   handleDesignRouteError,
   parseDesignJobIdOrError,
 } from '@/lib/designs/design-http';
-import { completeExportDeliverableUpload } from '@/lib/designs/job-preparation-service';
+import {
+  completeExportDeliverableUpload,
+  listDesignJobExports,
+} from '@/lib/designs/design-export-service';
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAuthenticatedOwnerApi(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
+  const { id: rawId } = await context.params;
+  const idResult = parseDesignJobIdOrError(rawId);
+  if (!idResult.ok) {
+    return idResult.response;
+  }
+
+  try {
+    const exports = await listDesignJobExports(
+      auth.owner.profile.organisationId,
+      idResult.id
+    );
+    return designJsonResponse({ exports }, 200);
+  } catch (err) {
+    return handleDesignRouteError(err, 'GET /api/designs/[id]/exports');
+  }
+}
 
 export async function POST(
   request: Request,

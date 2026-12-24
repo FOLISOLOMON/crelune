@@ -14,9 +14,7 @@ import type {
   BirthdayCalendarMemberItem,
   BirthdayOverviewResponse,
   BirthdaySyncSummary,
-  CreativeAgentSummary,
   DesignJobDetail,
-  DesignJobPreparationSnapshot,
   DesignJobSummary,
   EventDetail,
   EventListResponse,
@@ -30,7 +28,6 @@ import type {
   NotificationListResponse,
   NotificationPreferencesDto,
   OwnerBirthdayPreferencesDto,
-  TemplateSummary,
 } from '@crelune/shared';
 import type {
   CredentialStorageAdapter,
@@ -309,8 +306,6 @@ export function makeDesignJobSummary(
       isActive: true,
     },
     birthdayTargetYear: 2026,
-    templateId: null,
-    templateVersionId: null,
     targetPlatform: 'WhatsApp Status',
     dimensions: '1080x1350',
     dueDate: '2026-11-25',
@@ -330,10 +325,8 @@ export function makeDesignJobDetail(
   return {
     ...makeDesignJobSummary(),
     requiredText: 'Happy Birthday Ama!',
-    preferredTemplateNote: 'Gold Violet Celebration',
     referenceNotes: 'Warm portrait lighting.',
     notes: 'Ready for owner sign-off.',
-    templateBinding: null,
     history: [
       {
         id: 'hist_001',
@@ -354,7 +347,6 @@ export function makeExportRecord(
   return {
     id: 'exp_synth_0001',
     designJobId: 'job_synth_0001',
-    dispatchId: null,
     format: 'PNG',
     mimeType: 'image/png',
     byteSize: 482_100,
@@ -366,32 +358,6 @@ export function makeExportRecord(
     ownerApprovedAt: null,
     publishedAt: null,
     createdAt: '2026-11-23T16:00:00.000Z',
-    ...overrides,
-  };
-}
-
-export function makeDesignPreparationSnapshot(
-  overrides: Partial<DesignJobPreparationSnapshot> = {}
-): DesignJobPreparationSnapshot {
-  return {
-    designJobId: 'job_synth_0001',
-    ready: true,
-    issues: [],
-    warnings: [],
-    binding: null,
-    defaultExportFormats: ['PNG'],
-    manifestPreview: null,
-    dispatches: [],
-    exports: [makeExportRecord()],
-    hasActiveDispatch: false,
-    manualFallback: {
-      available: true,
-      manifestDownloadPath: '/api/designs/job_synth_0001/preparation/manifest',
-      templateMasterDownloadPath: null,
-      memberPhotoDownloadPath: null,
-      notice:
-        'Affinity editing and Windows Creative Agent execution run on your Windows studio workstation.',
-    },
     ...overrides,
   };
 }
@@ -462,60 +428,6 @@ export function makeMobileDeviceSummary(
     revokedAt: null,
     revocationReason: null,
     createdAt: '2026-11-20T09:00:00.000Z',
-    ...overrides,
-  };
-}
-
-export function makeCreativeAgentSummary(
-  overrides: Partial<CreativeAgentSummary> = {}
-): CreativeAgentSummary {
-  return {
-    id: 'agt_synth_0001',
-    name: 'Studio Windows Workstation',
-    machineLabel: 'WIN11-STUDIO',
-    tokenPrefix: 'cln_agent_abcd',
-    status: 'ACTIVE',
-    agentVersion: '0.1.0',
-    affinityVersion: '3.3.3.5004',
-    lastHeartbeatAt: '2026-11-24T08:50:00.000Z',
-    revokedAt: null,
-    revocationReason: null,
-    createdAt: '2026-11-15T10:00:00.000Z',
-    ...overrides,
-  };
-}
-
-export function makeTemplateSummary(
-  overrides: Partial<TemplateSummary> = {}
-): TemplateSummary {
-  return {
-    id: 'tpl_synth_0001',
-    name: 'Violet Celebration Flyer',
-    category: 'BIRTHDAY_FLYER',
-    studioType: 'AFFINITY_STUDIO',
-    description: 'Clean church birthday portrait template.',
-    isActive: true,
-    archivedAt: null,
-    activeVersion: {
-      id: 'tplv_synth_0001',
-      templateId: 'tpl_synth_0001',
-      versionNumber: 1,
-      format: 'AFDESIGN',
-      originalFilename: 'violet-birthday-v1.afdesign',
-      mimeType: 'application/octet-stream',
-      byteSize: 2_400_000,
-      sha256: 'b'.repeat(64),
-      widthPx: 1080,
-      heightPx: 1350,
-      hasPreview: true,
-      inspectionStatus: 'MANUAL_REQUIRED',
-      inspectionSummary: null,
-      inspectedAt: null,
-      createdAt: '2026-11-10T10:00:00.000Z',
-    },
-    versionCount: 1,
-    createdAt: '2026-11-10T10:00:00.000Z',
-    updatedAt: '2026-11-10T10:00:00.000Z',
     ...overrides,
   };
 }

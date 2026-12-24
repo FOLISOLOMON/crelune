@@ -1,4 +1,6 @@
 import type {
+  BatchCreateBirthdayFlyersInput,
+  BatchCreateBirthdayFlyersResult,
   BirthdayOverviewQuery,
   BirthdayOverviewResponse,
   BirthdayPreferencesUpdateInput,
@@ -203,5 +205,21 @@ export async function updateBirthdayPreferencesRequest(
     preferences: OwnerBirthdayPreferencesDto;
     reconciliation: BirthdaySyncSummary;
   };
+}
+
+export async function batchCreateBirthdayFlyersRequest(
+  payload: BatchCreateBirthdayFlyersInput
+): Promise<BatchCreateBirthdayFlyersResult> {
+  const res = await fetch('/api/birthdays/batch-create-flyers', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const body = await readJsonSafely(res);
+  if (!res.ok) {
+    throw buildError(res, body, 'Unable to batch-create birthday flyers.');
+  }
+  return body.result as BatchCreateBirthdayFlyersResult;
 }
 

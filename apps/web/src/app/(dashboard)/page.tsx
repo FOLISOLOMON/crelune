@@ -5,25 +5,25 @@ import {
   Users,
   Cake,
   Palette,
-  FileText,
-  FolderOpen,
   Calendar,
   CheckCircle2,
   Database,
   ArrowRight,
   ShieldCheck,
   Bell,
+  Image as ImageIcon,
+  FileText,
 } from 'lucide-react';
 import {
   BIRTHDAY_PREP_STATUS_LABELS,
   DESIGN_JOB_STATUS_LABELS,
   EVENT_CATEGORY_LABELS,
   EVENT_STATUS_LABELS,
+  formatCivilDateWithWeekday,
 } from '@crelune/shared';
 import { resolveAuthenticatedOwner } from '@/lib/auth/owner-guard';
 import { getDashboardSnapshot } from '@/lib/dashboard/dashboard-service';
 import {
-  formatCivilIsoDisplay,
   getBirthdayPrepBadgeVariant,
   getDesignStatusBadgeVariant,
 } from '@/lib/designs/design-form-utils';
@@ -82,13 +82,6 @@ export default async function DashboardPage() {
       icon: <Palette className="w-4 h-4 text-[#6541A5]" />,
     },
     {
-      title: 'Active Templates',
-      count: String(snapshot.activeTemplatesCount),
-      note: 'Affinity & PSD master catalog',
-      href: '/templates',
-      icon: <FileText className="w-4 h-4 text-[#6541A5]" />,
-    },
-    {
       title: 'Unread Notifications',
       count: String(snapshot.unreadNotificationsCount),
       note: 'Birthday & programme reminders',
@@ -102,15 +95,12 @@ export default async function DashboardPage() {
       href: '/events',
       icon: <Calendar className="w-4 h-4 text-[#6541A5]" />,
     },
-  ];
-
-  const futureModules = [
     {
-      title: 'Private Asset Library',
-      desc: 'Private high-resolution photographs and graphic assets',
-      href: '/assets',
-      milestone: 'Milestone 8',
-      icon: <FolderOpen className="w-5 h-5 text-[#6541A5]" />,
+      title: 'Finished Flyers',
+      count: String(snapshot.finishedFlyersCount),
+      note: 'Uploaded PNG, JPEG & PDF deliverables',
+      href: '/designs',
+      icon: <ImageIcon className="w-4 h-4 text-[#6541A5]" />,
     },
   ];
 
@@ -186,7 +176,20 @@ export default async function DashboardPage() {
               View Calendar
             </Link>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
+            {(snapshot.birthdayCounts.missingPhotoUpcomingCount ?? 0) > 0 && (
+              <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[11px] font-medium text-[#92400E]">
+                {snapshot.birthdayCounts.missingPhotoUpcomingCount} upcoming
+                celebrant
+                {snapshot.birthdayCounts.missingPhotoUpcomingCount === 1
+                  ? ' is'
+                  : 's are'}{' '}
+                missing a photo.{' '}
+                <Link href="/birthdays" className="underline hover:opacity-80">
+                  Review now
+                </Link>
+              </div>
+            )}
             {snapshot.upcomingBirthdays.length === 0 ? (
               <p className="text-xs text-[#77727F]">
                 No upcoming member birthdays in the next 30 days.
@@ -206,7 +209,7 @@ export default async function DashboardPage() {
                         {item.fullName}
                       </Link>
                       <p className="text-xs text-[#77727F]">
-                        {formatCivilIsoDisplay(item.celebratedDateIso)} ·{' '}
+                        {formatCivilDateWithWeekday(item.celebratedDateIso)} ·{' '}
                         {item.daysUntil === 0
                           ? 'Today'
                           : `In ${item.daysUntil} day(s)`}
@@ -261,7 +264,7 @@ export default async function DashboardPage() {
                       </Link>
                       <p className="text-xs text-[#77727F]">
                         {job.member?.fullName ?? 'General request'} · Due{' '}
-                        {formatCivilIsoDisplay(job.dueDate)}
+                        {formatCivilDateWithWeekday(job.dueDate)}
                       </p>
                     </div>
                     <Badge
@@ -319,7 +322,7 @@ export default async function DashboardPage() {
                       </Link>
                       <p className="text-xs text-[#77727F]">
                         {EVENT_CATEGORY_LABELS[evt.category]} ·{' '}
-                        {formatCivilIsoDisplay(evt.startDate)}
+                        {formatCivilDateWithWeekday(evt.startDate)}
                         {evt.startTime ? ` at ${evt.startTime}` : ''}
                         {evt.materialsProgress.activeCount > 0
                           ? ` · ${readyTotal}/${evt.materialsProgress.activeCount} materials ready`
@@ -336,6 +339,75 @@ export default async function DashboardPage() {
                 );
               })}
             </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Recent Finished Flyers Studio Strip */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle>Recent Finished Flyers</CardTitle>
+            <CardDescription>
+              Latest uploaded PNG, JPEG, and PDF deliverables across your studio
+            </CardDescription>
+          </div>
+          <Link
+            href="/designs"
+            className="text-xs font-medium text-[#6541A5] hover:underline"
+          >
+            Open Designs
+          </Link>
+        </CardHeader>
+        <CardContent>
+          {snapshot.recentFlyers.length === 0 ? (
+            <p className="text-xs text-[#77727F]">
+              No finished flyers uploaded yet. Upload completed artwork inside any Design Job to preview and approve it here.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {snapshot.recentFlyers.map((flyer) => {
+                const fileHref = `/api/designs/${encodeURIComponent(flyer.designJobId)}/exports/${encodeURIComponent(flyer.exportId)}/file`;
+                const isImg = flyer.format === 'PNG' || flyer.format === 'JPEG';
+                return (
+                  <Link
+                    key={flyer.exportId}
+                    href={`/designs/${flyer.designJobId}`}
+                    className="group overflow-hidden rounded-lg border border-[#E8E5ED] bg-[#F8F7FA] hover:border-[#A99AD1] transition-colors"
+                  >
+                    <div className="aspect-[4/5] w-full overflow-hidden bg-[#F3F2F6]">
+                      {isImg ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={fileHref}
+                          alt={`${flyer.jobTitle} (${flyer.format})`}
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-[#6541A5]">
+                          <FileText className="h-7 w-7" />
+                          <span className="text-[11px] font-semibold">PDF</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="bg-white px-2.5 py-2">
+                      <p className="truncate text-xs font-semibold text-[#24212B] group-hover:text-[#6541A5]">
+                        {flyer.jobTitle}
+                      </p>
+                      <p className="truncate text-[11px] text-[#77727F]">
+                        {flyer.variantLabel || flyer.format} ·{' '}
+                        {flyer.isFinal
+                          ? 'Final'
+                          : flyer.isApprovedForPublish
+                            ? 'Approved'
+                            : 'Needs approval'}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           )}
         </CardContent>
       </Card>
@@ -363,48 +435,11 @@ export default async function DashboardPage() {
             </div>
             <div className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-[#EFEBF8] border border-[#D3CAEC] text-[#6541A5]">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Members, Birthdays, Designs, Templates &amp; Events Active</span>
+              <span>Members, Birthdays, Flyers &amp; Events Active</span>
             </div>
           </div>
         </div>
       </Card>
-
-      {/* Upcoming Roadmap Modules */}
-      <div className="space-y-4">
-        <div>
-          <h3 className="text-base font-semibold text-[#24212B]">
-            Upcoming CRELUNE Modules
-          </h3>
-          <p className="text-xs text-[#77727F]">
-            Remaining roadmap modules planned for subsequent milestones.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {futureModules.map((mod) => (
-            <Link key={mod.href} href={mod.href} className="group">
-              <Card className="h-full hover:border-[#A99AD1] transition-colors cursor-pointer">
-                <CardHeader className="border-none pb-0">
-                  <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFEBF8] text-[#6541A5]">
-                      {mod.icon}
-                    </div>
-                    <Badge variant="default" size="sm">
-                      {mod.milestone}
-                    </Badge>
-                  </div>
-                  <CardTitle className="pt-3 group-hover:text-[#6541A5] transition-colors">
-                    {mod.title}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-2">
-                  <CardDescription>{mod.desc}</CardDescription>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

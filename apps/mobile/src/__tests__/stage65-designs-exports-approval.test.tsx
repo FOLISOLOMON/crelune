@@ -7,18 +7,15 @@ import {
   cleanupTestQueryClients,
   makeDesignJobDetail,
   makeDesignJobSummary,
-  makeDesignPreparationSnapshot,
   makeExportRecord,
   makeMemberDirectoryItem,
   makeStoredCredentials,
-  makeTemplateSummary,
   renderWithAppProviders,
 } from '@/__tests__/test-utils';
 import DesignsTabScreen from '../../app/(tabs)/designs';
 import NewDesignJobScreen from '../../app/designs/new';
 import DesignJobDetailScreen from '../../app/designs/[id]/index';
 import EditDesignJobScreen from '../../app/designs/[id]/edit';
-import TemplatesCatalogScreen from '../../app/templates/index';
 
 const routerMock = expoRouter as unknown as {
   __mockRouter: {
@@ -75,10 +72,13 @@ function makeListResponse(
   };
 }
 
-describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () => {
+describe('Stage 6.5 — Designs, Finished Flyer Deliverables & Approval', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     routerMock.__resetMockRouter();
+    jest
+      .spyOn(mobileApiClient, 'fetchCaptionTemplates')
+      .mockResolvedValue({ templates: [] });
   });
 
   afterEach(() => {
@@ -172,9 +172,6 @@ describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () =>
 
       await fireEvent.press(getByTestId('designs-new-button'));
       expect(routerMock.__mockRouter.push).toHaveBeenCalledWith('/designs/new');
-
-      await fireEvent.press(getByTestId('designs-templates-link'));
-      expect(routerMock.__mockRouter.push).toHaveBeenCalledWith('/templates');
 
       // Pagination "Load more"
       await fireEvent.press(await findByTestId('designs-load-more-button'));
@@ -296,57 +293,6 @@ describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () =>
           pathname: '/designs/[id]',
           params: { id: 'job_created_01' },
         });
-      });
-    });
-
-    it('supports selecting a registered template (templateId + templateVersionId) in DesignJobForm (ISS-01)', async () => {
-      const tpl = makeTemplateSummary({
-        id: 'tpl_picker_01',
-        name: 'Easter Celebration Master',
-        category: 'SERVICE_FLYER',
-      });
-      jest.spyOn(mobileApiClient, 'fetchTemplates').mockResolvedValue({
-        items: [tpl],
-        total: 1,
-        page: 1,
-        pageSize: 50,
-      });
-      const createdJob = makeDesignJobDetail({
-        id: 'job_tpl_01',
-        title: 'Easter Sunday Flyer',
-        category: 'SERVICE_FLYER',
-        templateId: 'tpl_picker_01',
-        templateVersionId: tpl.activeVersion?.id ?? null,
-      });
-      const createSpy = jest
-        .spyOn(mobileApiClient, 'createDesignJob')
-        .mockResolvedValue({ job: createdJob });
-
-      const { getByTestId, findByTestId } = await renderWithAppProviders(
-        <NewDesignJobScreen />
-      );
-
-      await fireEvent.changeText(
-        getByTestId('design-form-title'),
-        'Easter Sunday Flyer'
-      );
-      await fireEvent.press(getByTestId('design-form-category-SERVICE_FLYER'));
-      await fireEvent.press(
-        getByTestId('design-form-template-picker-button')
-      );
-      await fireEvent.press(
-        await findByTestId('design-template-option-tpl_picker_01')
-      );
-      await fireEvent.press(getByTestId('design-form-submit'));
-
-      await waitFor(() => {
-        expect(createSpy).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: 'Easter Sunday Flyer',
-            templateId: 'tpl_picker_01',
-            templateVersionId: tpl.activeVersion?.id,
-          })
-        );
       });
     });
 
@@ -547,34 +493,12 @@ describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () =>
         job: makeDesignJobDetail({
           id: 'job_approved_01',
           status: 'APPROVED',
-          templateBinding: {
-            templateId: 'tpl_01',
-            templateName: 'Violet Celebration Flyer',
-            templateCategory: 'BIRTHDAY_FLYER',
-            templateStudioType: 'AFFINITY_STUDIO',
-            templateIsActive: true,
-            templateVersionId: 'tplv_01',
-            versionNumber: 1,
-            format: 'AFDESIGN',
-            originalFilename: 'violet-v1.afdesign',
-            byteSize: 2_100_000,
-            sha256: 'c'.repeat(64),
-            widthPx: 1080,
-            heightPx: 1350,
-            hasPreview: true,
-            inspectionStatus: 'MANUAL_REQUIRED',
-            activeVersionId: 'tplv_02',
-            isPinnedToOlderVersion: true,
-          },
         }),
       });
       jest
-        .spyOn(mobileApiClient, 'fetchDesignPreparation')
+        .spyOn(mobileApiClient, 'fetchDesignExports')
         .mockResolvedValue({
-          preparation: makeDesignPreparationSnapshot({
-            designJobId: 'job_approved_01',
-            exports: [],
-          }),
+          exports: [],
         });
 
       const { findByTestId, queryByTestId } = await renderWithAppProviders(
@@ -595,11 +519,8 @@ describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () =>
       expect(queryByTestId('design-transition-btn-DRAFT')).toBeNull();
       expect(queryByTestId('design-transition-btn-AWAITING_REVIEW')).toBeNull();
 
-      // Edit button visible on active APPROVED job; older-version template warning visible
+      // Edit button visible on active APPROVED job
       expect(queryByTestId('design-detail-edit-button')).toBeTruthy();
-      expect(
-        await findByTestId('design-detail-older-template-warning')
-      ).toBeTruthy();
 
       // PUBLISHED job: ZERO transitions and hidden Edit button
       cleanupTestQueryClients();
@@ -642,11 +563,9 @@ describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () =>
         .spyOn(mobileApiClient, 'fetchDesignJob')
         .mockResolvedValue({ job: exportedJob });
       jest
-        .spyOn(mobileApiClient, 'fetchDesignPreparation')
+        .spyOn(mobileApiClient, 'fetchDesignExports')
         .mockResolvedValue({
-          preparation: makeDesignPreparationSnapshot({
-            designJobId: 'job_exported_01',
-          }),
+          exports: [makeExportRecord({ designJobId: 'job_exported_01' })],
         });
       const transitionSpy = jest
         .spyOn(mobileApiClient, 'transitionDesignJob')
@@ -727,12 +646,9 @@ describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () =>
           }),
         });
       jest
-        .spyOn(mobileApiClient, 'fetchDesignPreparation')
+        .spyOn(mobileApiClient, 'fetchDesignExports')
         .mockResolvedValue({
-          preparation: makeDesignPreparationSnapshot({
-            designJobId: 'job_stale_01',
-            exports: [],
-          }),
+          exports: [],
         });
       jest.spyOn(mobileApiClient, 'transitionDesignJob').mockRejectedValueOnce(
         new ApiClientError(
@@ -766,8 +682,8 @@ describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () =>
   // 4. Exports, Authenticated PNG Preview, PDF Viewer, Approval & Desktop Notice
   // -------------------------------------------------------------------------
 
-  describe('Private Exports, Previews, Approval Toggle & Desktop Studio Truthfulness', () => {
-    it('renders PNG with Bearer header + memory cache, triggers PDF native viewer, toggles export approval WITHOUT publishing job, and shows truthful desktop-only Affinity notice', async () => {
+  describe('Private Flyer Exports, Previews & Approval Toggle', () => {
+    it('renders PNG with Bearer header + memory cache, triggers PDF native viewer, toggles approval WITHOUT publishing job, and contains no Affinity/Agent UI', async () => {
       routerMock.__setMockRoute({ params: { id: 'job_exp_review' } });
 
       const pngExport = makeExportRecord({
@@ -809,33 +725,9 @@ describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () =>
         .spyOn(mobileApiClient, 'fetchDesignJob')
         .mockResolvedValue({ job: exportedJob });
       jest
-        .spyOn(mobileApiClient, 'fetchDesignPreparation')
+        .spyOn(mobileApiClient, 'fetchDesignExports')
         .mockResolvedValue({
-          preparation: makeDesignPreparationSnapshot({
-            designJobId: 'job_exp_review',
-            exports: [pngExport, pdfExport],
-            dispatches: [
-              {
-                id: 'disp_01',
-                designJobId: 'job_exp_review',
-                templateVersionId: 'tplv_01',
-                assignedAgentId: 'agt_01',
-                manifestVersion: 1,
-                status: 'READY_FOR_ARTIST',
-                claimedAt: '2026-11-24T09:00:00.000Z',
-                readyForArtistAt: '2026-11-24T09:05:00.000Z',
-                completedAt: null,
-                failedAt: null,
-                errorCode: null,
-                errorMessage: null,
-                requiresOwnerIntervention: true,
-                interventionReason:
-                  'Finish manual typography adjustment in Affinity on WIN11-STUDIO.',
-                createdAt: '2026-11-24T08:55:00.000Z',
-                updatedAt: '2026-11-24T09:05:00.000Z',
-              },
-            ],
-          }),
+          exports: [pngExport, pdfExport],
         });
 
       const approvalSpy = jest
@@ -918,101 +810,169 @@ describe('Stage 6.5 — Designs, Exports, Approval & Read-Only Templates', () =>
         getByTestId('design-detail-status-chip').props.accessibilityLabel
       ).toBe('Status: Exported');
 
-      // 4. Truthful read-only desktop notice + owner intervention warning + ZERO fake Affinity buttons
-      expect(await findByTestId('design-desktop-only-notice')).toBeTruthy();
-      expect(
-        await findByTestId('design-dispatch-intervention-disp_01')
-      ).toBeTruthy();
-      expect(
-        await findByText(/Finish manual typography adjustment in Affinity/i)
-      ).toBeTruthy();
+      // 4. Zero Affinity / agent / dispatch UI anywhere on screen
       expect(queryByText(/Open in Affinity/i)).toBeNull();
       expect(queryByText(/Launch Affinity/i)).toBeNull();
       expect(queryByText(/Run Agent/i)).toBeNull();
+      expect(queryByText(/Windows Creative Agent/i)).toBeNull();
     });
-  });
 
-  // -------------------------------------------------------------------------
-  // 5. Read-Only Templates Catalog (app/templates/index.tsx)
-  // -------------------------------------------------------------------------
+    it('shows variant/Final badges, shares flyer with caption, and requires explicit post-share publish confirmation', async () => {
+      routerMock.__setMockRoute({ params: { id: 'job_share_01' } });
 
-  describe('Read-Only Templates Reference (app/templates/index.tsx)', () => {
-    it('loads templates without includeArchived=false, renders authenticated previews, and shows desktop-only notice', async () => {
-      const withPreview = makeTemplateSummary({
-        id: 'tpl_01',
-        name: 'Violet Celebration Flyer',
+      const exportedJob = makeDesignJobDetail({
+        id: 'job_share_01',
+        title: 'Grace Mensah Birthday Flyer',
+        category: 'BIRTHDAY_FLYER',
+        status: 'EXPORTED',
+        dueDate: '2026-11-29',
+        exportedAt: '2026-11-24T08:00:00.000Z',
       });
-      const withoutPreview = makeTemplateSummary({
-        id: 'tpl_02',
-        name: 'Sunday Service Print Master',
-        category: 'SERVICE_FLYER',
-        studioType: 'AFFINITY_PUBLISHER',
-        activeVersion: {
-          id: 'tplv_02',
-          templateId: 'tpl_02',
-          versionNumber: 2,
-          format: 'PSD',
-          originalFilename: 'service-v2.psd',
-          mimeType: 'image/vnd.adobe.photoshop',
-          byteSize: 8_400_000,
-          sha256: 'd'.repeat(64),
-          widthPx: 2480,
-          heightPx: 3508,
-          hasPreview: false,
-          inspectionStatus: 'INSPECTED',
-          inspectionSummary: null,
-          inspectedAt: '2026-11-12T10:00:00.000Z',
-          createdAt: '2026-11-12T10:00:00.000Z',
-        },
+      const variantExport = makeExportRecord({
+        id: 'exp_share_01',
+        designJobId: 'job_share_01',
+        format: 'PNG',
+        variantLabel: 'WhatsApp Status (9:16)',
+        revisionNote: 'Approved portrait crop',
+        isFinal: true,
+        isApprovedForPublish: true,
+        ownerApprovedAt: '2026-11-24T09:00:00.000Z',
       });
 
-      const fetchTemplatesSpy = jest
-        .spyOn(mobileApiClient, 'fetchTemplates')
+      jest
+        .spyOn(mobileApiClient, 'fetchDesignJob')
+        .mockResolvedValue({ job: exportedJob });
+      jest
+        .spyOn(mobileApiClient, 'fetchDesignExports')
+        .mockResolvedValue({ exports: [variantExport] });
+      jest
+        .spyOn(mobileSessionManager, 'ensureFreshCredentials')
+        .mockResolvedValue(
+          makeStoredCredentials({ accessToken: 'cln_mob_at.share_tok.sig' })
+        );
+      const shareSpy = jest
+        .spyOn(fileSystem, 'sharePrivateExport')
         .mockResolvedValue({
-          items: [withPreview, withoutPreview],
-          total: 2,
-          page: 1,
-          pageSize: 24,
+          status: 'shared',
+          localUri: 'file:///cache/crelune-exports/grace.png',
+        });
+      const transitionSpy = jest
+        .spyOn(mobileApiClient, 'transitionDesignJob')
+        .mockResolvedValue({
+          job: {
+            ...exportedJob,
+            status: 'PUBLISHED',
+            publishedAt: '2026-11-24T10:00:00.000Z',
+          },
         });
 
-      const { findByTestId, findByText, queryByText } =
-        await renderWithAppProviders(<TemplatesCatalogScreen />);
+      const { findByTestId, getByTestId, queryByTestId } =
+        await renderWithAppProviders(<DesignJobDetailScreen />);
 
-      expect(await findByText('Violet Celebration Flyer')).toBeTruthy();
-      expect(await findByText('Sunday Service Print Master')).toBeTruthy();
-      expect(await findByTestId('templates-desktop-notice')).toBeTruthy();
-
-      // Must NEVER pass includeArchived: false
-      expect(fetchTemplatesSpy).toHaveBeenCalledWith({ pageSize: 24 });
-      const firstCallArg = fetchTemplatesSpy.mock.calls[0]?.[0];
-      expect(firstCallArg).not.toHaveProperty('includeArchived');
-
-      // Authenticated preview uses Bearer header & memory-only cache
-      const previewImg = await findByTestId('template-preview-tpl_01');
-      expect(previewImg.props.cachePolicy).toBe('memory');
-      expect(previewImg.props.source.headers.Authorization).toMatch(/^Bearer /);
-      expect(previewImg.props.source.uri).toContain(
-        '/api/templates/tpl_01/versions/tplv_synth_0001/preview'
-      );
-
-      // Template without preview shows placeholder cleanly
       expect(
-        await findByTestId('template-preview-placeholder-tpl_02')
+        await findByTestId('design-export-variant-chip-exp_share_01')
+      ).toBeTruthy();
+      expect(
+        await findByTestId('design-export-final-chip-exp_share_01')
       ).toBeTruthy();
 
-      // Zero upload / edit / Affinity launch controls
-      expect(queryByText(/Upload Template/i)).toBeNull();
-      expect(queryByText(/Open in Affinity/i)).toBeNull();
+      // 1. Share Flyer -> opens explicit post-share publish dialog; cancel makes zero transition calls
+      await fireEvent.press(getByTestId('design-export-share-btn-exp_share_01'));
+      await waitFor(() => {
+        expect(shareSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            url: expect.stringContaining(
+              '/api/designs/job_share_01/exports/exp_share_01/file'
+            ),
+            accessToken: 'cln_mob_at.share_tok.sig',
+          })
+        );
+      });
 
-      // Use Template CTA navigates to /designs/new with templateId, templateVersionId, and category (ISS-01)
-      await fireEvent.press(await findByTestId('template-use-tpl_01'));
+      expect(
+        await findByTestId('design-export-post-share-publish-dialog')
+      ).toBeTruthy();
+      await fireEvent.press(
+        getByTestId('design-export-post-share-publish-dialog-cancel')
+      );
+      expect(transitionSpy).not.toHaveBeenCalled();
+
+      // 2. Share again and explicitly confirm -> transitions to PUBLISHED
+      await fireEvent.press(getByTestId('design-export-share-btn-exp_share_01'));
+      await findByTestId('design-export-post-share-publish-dialog');
+      await fireEvent.press(
+        getByTestId('design-export-post-share-publish-dialog-confirm')
+      );
+
+      await waitFor(() => {
+        expect(transitionSpy).toHaveBeenCalledWith('job_share_01', {
+          status: 'PUBLISHED',
+          note: 'Confirmed published after mobile share.',
+        });
+      });
+      expect(
+        queryByTestId('design-export-post-share-publish-dialog')
+      ).toBeNull();
+    });
+
+    it('toggles Designs tab to Gallery mode and renders visual flyer cards', async () => {
+      jest
+        .spyOn(mobileApiClient, 'fetchDesignJobs')
+        .mockResolvedValue(makeListResponse([]));
+      const gallerySpy = jest
+        .spyOn(mobileApiClient, 'fetchFlyerGallery')
+        .mockResolvedValue({
+          items: [
+            {
+              exportId: 'exp_gal_01',
+              designJobId: 'job_gal_01',
+              jobTitle: 'Youth Night Flyer',
+              category: 'EVENT_ANNOUNCEMENT',
+              jobStatus: 'EXPORTED',
+              memberId: null,
+              memberName: null,
+              eventId: 'evt_01',
+              eventTitle: 'Youth Night',
+              format: 'PNG',
+              mimeType: 'image/png',
+              byteSize: 204800,
+              widthPx: 1080,
+              heightPx: 1350,
+              variantLabel: 'Instagram Feed (4:5)',
+              revisionNote: null,
+              isFinal: true,
+              isApprovedForPublish: true,
+              createdAt: '2026-11-24T08:00:00.000Z',
+            },
+          ],
+          pagination: {
+            page: 1,
+            limit: 30,
+            total: 1,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        });
+
+      const { findByTestId, getByTestId, findByText } =
+        await renderWithAppProviders(<DesignsTabScreen />);
+
+      await fireEvent.press(await findByTestId('designs-mode-gallery'));
+
+      await waitFor(() => {
+        expect(gallerySpy).toHaveBeenCalledWith(
+          expect.objectContaining({ category: 'ALL', approval: 'all' })
+        );
+      });
+
+      expect(await findByTestId('gallery-item-exp_gal_01')).toBeTruthy();
+      expect(await findByText('Youth Night Flyer')).toBeTruthy();
+
+      await fireEvent.press(getByTestId('gallery-item-exp_gal_01'));
       expect(routerMock.__mockRouter.push).toHaveBeenCalledWith({
-        pathname: '/designs/new',
-        params: {
-          templateId: 'tpl_01',
-          templateVersionId: 'tplv_synth_0001',
-          category: 'BIRTHDAY_FLYER',
-        },
+        pathname: '/designs/[id]',
+        params: { id: 'job_gal_01' },
       });
     });
   });

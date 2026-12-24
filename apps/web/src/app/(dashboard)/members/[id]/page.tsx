@@ -11,6 +11,7 @@ import {
 import { SessionRevokedNotice } from '@/components/auth/SessionRevokedNotice';
 import { MemberProfileClient } from '@/components/members/MemberProfileClient';
 import { resolveAuthenticatedOwner } from '@/lib/auth/owner-guard';
+import { listFlyerGallery } from '@/lib/designs/design-export-service';
 import { listDesignJobs } from '@/lib/designs/design-job-service';
 import { getMemberById, MemberNotFoundError } from '@/lib/members/member-service';
 
@@ -68,14 +69,23 @@ export default async function MemberProfilePage({
     );
   }
 
-  const linkedDesigns = await listDesignJobs(auth.owner.profile.organisationId, {
-    status: 'all',
-    category: 'ALL',
-    priority: 'ALL',
-    memberId: member.id,
-    page: 1,
-    limit: 25,
-  });
+  const [linkedDesigns, memberFlyers] = await Promise.all([
+    listDesignJobs(auth.owner.profile.organisationId, {
+      status: 'all',
+      category: 'ALL',
+      priority: 'ALL',
+      memberId: member.id,
+      page: 1,
+      limit: 25,
+    }),
+    listFlyerGallery(auth.owner.profile.organisationId, {
+      memberId: member.id,
+      category: 'ALL',
+      approval: 'all',
+      page: 1,
+      limit: 12,
+    }),
+  ]);
 
   const initialDesignJobs: DesignJobSummary[] = linkedDesigns.jobs;
 
@@ -83,6 +93,7 @@ export default async function MemberProfilePage({
     <MemberProfileClient
       initialMember={member}
       initialDesignJobs={initialDesignJobs}
+      initialMemberFlyers={memberFlyers.items}
     />
   );
 }

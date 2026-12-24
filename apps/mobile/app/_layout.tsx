@@ -89,10 +89,6 @@ function RootShell() {
             name="settings/about"
             options={{ headerShown: false }}
           />
-          <Stack.Screen
-            name="templates/index"
-            options={{ headerShown: false }}
-          />
           <Stack.Screen name="+not-found" options={{ headerShown: false }} />
         </Stack>
       </AuthNavigationGate>

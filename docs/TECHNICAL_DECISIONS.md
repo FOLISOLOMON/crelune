@@ -298,3 +298,36 @@ Live workstation verification on 2026-11-23 confirmed Affinity MSIX package `Can
 
 - **Proposed Implementation Details Awaiting Approval**: Mobile rotating-token auth ([Decision D](#decision-d-native-mobile-authentication--token-lifecycle)), Expo Push + `PushDelivery` outbox ([Decision B](#decision-b-mobile-push-notification-infrastructure)), Milestone 7/8 placeholder scope in Milestone 6, and app reverse-DNS identifiers (`com.crelune.*`).
 - **Unconfirmed External Dependencies & Release Blockers**: Apple Developer Program (\$99/yr), Google Play Console (\$25 one-time), Firebase project (FCM v1), physical Android device confirmation, Vercel preview/cron validation, and unavailable physical iPhone (see [Decision E](#decision-e-unconfirmed-external-accounts-device-availability--release-blockers)).
+
+---
+
+## ADR 017 — Retirement of Affinity 3.3, PSD Templates, Windows Creative Agent & Asset Library Placeholder
+
+- **Date**: 2026-12-24
+- **Status**: Accepted (Supersedes ADR 002 Agent tier, ADR 004, ADR 008, ADR 015, and Decision C)
+- **Scope**: Whole monorepo (`apps/agent`, `apps/web`, `apps/mobile`, `packages/shared`, `packages/database`, `.agents/`, `docs/`)
+
+### Context
+
+Milestone 1 empirically confirmed that Affinity 3.3.1 on Windows provides no headless CLI scripting support and that its internal MCP socket (`127.0.0.1:33001`) is inactive/dormant in public releases. Following review, the Product Owner decided that if CRELUNE cannot open and automate Affinity projects directly, maintaining template registries, PSD inspection fallbacks, dispatch queues, and a separate Windows Creative Agent adds unnecessary complexity without operational value.
+
+### Decisions
+
+1. **Retire Affinity, PSD, Templates & Windows Creative Agent**:
+   - Delete `apps/agent` (`@crelune/agent`) and remove `CREATIVE_AGENT_API_KEY` from `.env.example`.
+   - Remove `Template`, `TemplateVersion`, `TemplateFieldMapping`, `CreativeAgent`, and `CreativeJobDispatch` models (plus obsolete enums and Milestone 5 triggers `milestone_5_1_1_integrity.sql`).
+   - Remove `templateId`, `templateVersionId`, and `preferredTemplateNote` from `DesignJob` and shared schemas.
+   - Remove `/api/templates/**`, `/api/agent/**`, `/api/agents/**`, `/api/designs/[id]/dispatches/**`, `/api/designs/[id]/preparation/**`, `/templates` pages (Web & Mobile), and `CreativeAgentsCard` / `AgentStatusCard`.
+   - Remove `.agents/skills/crelune-affinity-integration/` and `docs/affinity/`.
+2. **Remove Asset Library Placeholder**:
+   - Remove the unfinished Milestone 8 `/assets` web placeholder page, `ASSETS` route/nav item, and mobile Asset Library roadmap notice card to keep navigation clean and focused.
+3. **Preserve Manual Finished Flyer Uploads (`ExportRecord`)**:
+   - Keep `ExportRecord`, `CreativeUploadIntent` (`EXPORT_DELIVERABLE` only), `CreativeStorageCleanup`, and `OBJECT_STORAGE_CREATIVE_BUCKET` (`crelune-dev-creative`) so the owner can design flyers in any external tool, upload finished **PNG, JPEG, or PDF** files to any Design Job, preview them on Web and Mobile, and approve them for publishing explicitly (`EXPORT_DOES_NOT_PUBLISH`).
+4. **Preserve Events & Programmes**:
+   - Keep `Event`, `EventMaterial`, and `EventReminder` across DB, API, Web, and Mobile, removing the obsolete `Milestone 7` badge from navigation.
+
+### Consequences
+
+- Substantially simpler, more maintainable church **birthday, events, and flyer management system** with two apps (Web + Mobile) instead of three.
+- Zero dormant desktop-agent code, zero PSD/template maintenance overhead, and clean navigation.
+- Historical milestone reports in `docs/milestones/` remain preserved for archival traceability.

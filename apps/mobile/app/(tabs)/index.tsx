@@ -12,7 +12,6 @@ import {
   Bell,
   Cake,
   ChevronRight,
-  LayoutTemplate,
   Palette,
   Plus,
   Users,
@@ -495,10 +494,10 @@ export default function HomeScreen() {
               </Pressable>
 
               <Pressable
-                testID="home-metric-templates"
+                testID="home-metric-unread"
                 accessibilityRole="button"
-                accessibilityLabel={`Templates: ${data.activeTemplatesCount}`}
-                onPress={() => router.push('/templates')}
+                accessibilityLabel={`Unread notifications: ${data.unreadNotificationsCount}`}
+                onPress={() => router.push('/notifications')}
                 style={({ pressed }) => [
                   styles.metricPressable,
                   pressed && styles.pressed,
@@ -507,19 +506,19 @@ export default function HomeScreen() {
                 <SurfaceCard style={styles.metricCard} padding="lg">
                   <View style={styles.metricTop}>
                     <View style={styles.iconTile}>
-                      <LayoutTemplate
+                      <Bell
                         size={18}
                         strokeWidth={1.75}
                         color={colors.text.primary}
                       />
                     </View>
-                    <Text style={styles.metricLabel}>Templates</Text>
+                    <Text style={styles.metricLabel}>Unread</Text>
                   </View>
                   <Text style={styles.metricNumber}>
-                    {data.activeTemplatesCount}
+                    {data.unreadNotificationsCount}
                   </Text>
                   <Text style={styles.metricSub} numberOfLines={1}>
-                    Registered masters
+                    Reminders &amp; alerts
                   </Text>
                 </SurfaceCard>
               </Pressable>

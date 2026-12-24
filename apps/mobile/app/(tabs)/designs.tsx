@@ -14,14 +14,17 @@ import {
   type DesignCategory,
   type DesignJobListQuery,
   type DesignJobSummary,
+  type FlyerGalleryItem,
 } from '@crelune/shared';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {
   Calendar,
   CheckCircle2,
+  FileText,
   FolderOpen,
-  Layers,
+  LayoutGrid,
+  LayoutList,
   PackageCheck,
   Palette,
   Plus,
@@ -85,12 +88,32 @@ export default function DesignsTabScreen() {
   const { isOnline } = useNetworkStatus();
 
   const [searchText, setSearchText] = useState('');
+  const [viewMode, setViewMode] = useState<'jobs' | 'gallery'>('jobs');
   const [statusFilter, setStatusFilter] =
     useState<DesignStatusFilter>('active');
   const [categoryFilter, setCategoryFilter] =
     useState<DesignCategoryFilter>('ALL');
 
   const debouncedQuery = useDebouncedValue(searchText.trim(), 250);
+
+  const galleryQuery = useQuery({
+    queryKey: queryKeys.designs.gallery({
+      q: debouncedQuery || undefined,
+      category: categoryFilter,
+      approval: 'all',
+      limit: 30,
+    }),
+    queryFn: () =>
+      mobileApiClient.fetchFlyerGallery({
+        q: debouncedQuery || undefined,
+        category: categoryFilter,
+        approval: 'all',
+        page: 1,
+        limit: 30,
+      }),
+    enabled: isAuthenticated && viewMode === 'gallery',
+  });
+  const galleryItems: FlyerGalleryItem[] = galleryQuery.data?.items ?? [];
 
   const listQuery = useInfiniteQuery({
     queryKey: queryKeys.designs.list({
@@ -347,21 +370,6 @@ export default function DesignsTabScreen() {
           </View>
 
           <View style={styles.headerActions}>
-            <Pressable
-              testID="designs-templates-link"
-              accessibilityRole="button"
-              accessibilityLabel="Browse Templates"
-              accessibilityHint="Opens the read-only template catalog."
-              onPress={() => router.push('/templates')}
-              style={({ pressed }) => [
-                styles.templatesLinkBtn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Layers size={15} strokeWidth={1.75} color={colors.text.primary} />
-              <Text style={styles.templatesLinkText}>Templates</Text>
-            </Pressable>
-
             <PrimaryButton
               testID="designs-new-button"
               label="New Design"
@@ -377,13 +385,181 @@ export default function DesignsTabScreen() {
           testID="designs-search-input"
           value={searchText}
           onChangeText={setSearchText}
-          placeholder="Search design jobs, text, or platform…"
+          placeholder={
+            viewMode === 'gallery'
+              ? 'Search flyers, member, or variant…'
+              : 'Search design jobs, text, or platform…'
+          }
           accessibilityLabel="Search design jobs"
         />
+
+        <View
+          accessibilityRole="tablist"
+          accessibilityLabel="Designs view mode"
+          style={styles.modeToggleRow}
+        >
+          <Pressable
+            testID="designs-mode-jobs"
+            accessibilityRole="tab"
+            accessibilityState={{ selected: viewMode === 'jobs' }}
+            onPress={() => setViewMode('jobs')}
+            style={[
+              styles.modeToggleBtn,
+              viewMode === 'jobs' && styles.modeToggleBtnActive,
+            ]}
+          >
+            <LayoutList
+              size={14}
+              color={
+                viewMode === 'jobs'
+                  ? colors.primary.DEFAULT
+                  : colors.text.secondary
+              }
+            />
+            <Text
+              style={[
+                styles.modeToggleText,
+                viewMode === 'jobs' && styles.modeToggleTextActive,
+              ]}
+            >
+              Jobs
+            </Text>
+          </Pressable>
+          <Pressable
+            testID="designs-mode-gallery"
+            accessibilityRole="tab"
+            accessibilityState={{ selected: viewMode === 'gallery' }}
+            onPress={() => setViewMode('gallery')}
+            style={[
+              styles.modeToggleBtn,
+              viewMode === 'gallery' && styles.modeToggleBtnActive,
+            ]}
+          >
+            <LayoutGrid
+              size={14}
+              color={
+                viewMode === 'gallery'
+                  ? colors.primary.DEFAULT
+                  : colors.text.secondary
+              }
+            />
+            <Text
+              style={[
+                styles.modeToggleText,
+                viewMode === 'gallery' && styles.modeToggleTextActive,
+              ]}
+            >
+              Gallery
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
-      {/* Main List Area (keeps filter header mounted while switching filters) */}
+      {/* Main List or Visual Flyer Gallery */}
+      {viewMode === 'gallery' ? (
+        <FlatList
+          key="gallery-grid"
+          testID="designs-gallery-list"
+          numColumns={2}
+          data={galleryQuery.isPending && galleryItems.length === 0 ? [] : galleryItems}
+          keyExtractor={(item) => item.exportId}
+          columnWrapperStyle={styles.galleryRow}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={galleryQuery.isRefetching}
+              onRefresh={() => {
+                void galleryQuery.refetch();
+              }}
+              tintColor={colors.primary.DEFAULT}
+              colors={[colors.primary.DEFAULT]}
+            />
+          }
+          ListHeaderComponent={
+            <FilterChipBar
+              testIDPrefix="designs-gallery-category-chip"
+              accessibilityLabel="Filter flyer gallery by category"
+              options={CATEGORY_FILTER_OPTIONS}
+              selectedValue={categoryFilter}
+              onSelect={setCategoryFilter}
+            />
+          }
+          renderItem={({ item }) => {
+            const isImg = item.format === 'PNG' || item.format === 'JPEG';
+            const imgPath = `/api/designs/${encodeURIComponent(item.designJobId)}/exports/${encodeURIComponent(item.exportId)}/file`;
+            return (
+              <Pressable
+                testID={`gallery-item-${item.exportId}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.jobTitle}, ${item.format}${item.isApprovedForPublish ? ', approved' : ', needs approval'}`}
+                onPress={() =>
+                  router.push({
+                    pathname: '/designs/[id]',
+                    params: { id: item.designJobId },
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.galleryCardWrap,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <SurfaceCard style={styles.galleryCard} padding="sm">
+                  {isImg ? (
+                    <AuthenticatedImage
+                      path={imgPath}
+                      versionKey={item.exportId}
+                      shape="rect"
+                      height={160}
+                      contentFit="cover"
+                      accessibilityLabel={`${item.jobTitle} thumbnail`}
+                    />
+                  ) : (
+                    <View style={styles.galleryPdfThumb}>
+                      <FileText size={28} color={colors.primary.DEFAULT} />
+                      <Text style={styles.galleryPdfLabel}>PDF Flyer</Text>
+                    </View>
+                  )}
+                  <Text style={typography.bodyStrong} numberOfLines={1}>
+                    {item.jobTitle}
+                  </Text>
+                  <Text style={typography.caption} numberOfLines={1}>
+                    {item.variantLabel || item.memberName || item.format}
+                  </Text>
+                  <StatusChip
+                    label={
+                      item.isFinal
+                        ? 'Final'
+                        : item.isApprovedForPublish
+                          ? 'Approved'
+                          : 'Needs Approval'
+                    }
+                    tone={
+                      item.isFinal || item.isApprovedForPublish
+                        ? 'success'
+                        : 'warning'
+                    }
+                  />
+                </SurfaceCard>
+              </Pressable>
+            );
+          }}
+          ListEmptyComponent={
+            galleryQuery.isPending ? (
+              <ListSkeleton count={4} testID="designs-gallery-skeleton" />
+            ) : (
+              <EmptyState
+                testID="designs-gallery-empty"
+                icon={<LayoutGrid size={22} color={colors.primary.DEFAULT} />}
+                title="No finished flyers yet"
+                description="Upload completed PNG, JPEG, or PDF flyers in CRELUNE Web to browse them visually here."
+              />
+            )
+          }
+        />
+      ) : (
       <FlatList
+        key="jobs-list"
         testID="designs-list"
         data={isInitialLoading ? [] : jobs}
         keyExtractor={(item) => item.id}
@@ -486,6 +662,7 @@ export default function DesignsTabScreen() {
           ) : undefined
         }
       />
+      )}
     </SafeAreaView>
   );
 }
@@ -602,6 +779,57 @@ const styles = StyleSheet.create({
   },
   loadMoreBtn: {
     marginTop: spacing.sm,
+  },
+  modeToggleRow: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface.tonal,
+    borderRadius: radii.md,
+    padding: 3,
+    gap: 4,
+  },
+  modeToggleBtn: {
+    flex: 1,
+    minHeight: 34,
+    borderRadius: radii.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  modeToggleBtnActive: {
+    backgroundColor: colors.surface.DEFAULT,
+    ...shadows.xs,
+  },
+  modeToggleText: {
+    fontFamily: fontFamily.medium,
+    fontSize: 13,
+    color: colors.text.secondary,
+  },
+  modeToggleTextActive: {
+    fontFamily: fontFamily.semiBold,
+    color: colors.primary.DEFAULT,
+  },
+  galleryRow: {
+    gap: spacing.md,
+  },
+  galleryCardWrap: {
+    flex: 1,
+  },
+  galleryCard: {
+    gap: spacing.xs,
+  },
+  galleryPdfThumb: {
+    height: 160,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface.tonal,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  galleryPdfLabel: {
+    fontFamily: fontFamily.semiBold,
+    fontSize: 12,
+    color: colors.primary.DEFAULT,
   },
   pressed: {
     opacity: 0.8,

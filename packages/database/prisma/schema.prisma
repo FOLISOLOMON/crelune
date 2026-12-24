@@ -144,14 +144,10 @@ model Organisation {
   auditLogs            AuditLog[]
   pendingCleanups      PendingStorageCleanup[]
   designJobs              DesignJob[]
-  templates               Template[]
-  templateVersions        TemplateVersion[]
-  templateFieldMappings   TemplateFieldMapping[]
   creativeUploadIntents   CreativeUploadIntent[]
-  creativeAgents          CreativeAgent[]
-  creativeJobDispatches   CreativeJobDispatch[]
   exportRecords           ExportRecord[]
   creativeStorageCleanups CreativeStorageCleanup[]
+  captionTemplates        CaptionTemplate[]
   mobileDevices           MobileDevice[]
   mobileSessions          MobileSession[]
   pushDeliveries          PushDelivery[]
@@ -183,12 +179,7 @@ model User {
   notifications       Notification[]
   auditLogs           AuditLog[]
   designJobChanges          DesignJobHistory[]
-  templatesCreated          Template[]              @relation("TemplateCreator")
-  templateVersionsUploaded  TemplateVersion[]       @relation("TemplateVersionUploader")
   creativeUploadIntents     CreativeUploadIntent[]  @relation("CreativeUploadRequester")
-  creativeAgentsRegistered  CreativeAgent[]         @relation("CreativeAgentRegistrar")
-  creativeAgentsRevoked     CreativeAgent[]         @relation("CreativeAgentRevoker")
-  creativeDispatchesOrdered CreativeJobDispatch[]   @relation("CreativeDispatchRequester")
   exportsUploaded           ExportRecord[]          @relation("ExportUploader")
   exportsOwnerApproved      ExportRecord[]          @relation("ExportOwnerApprover")
   mobileDevices             MobileDevice[]          @relation("MobileDeviceOwner")
@@ -414,9 +405,6 @@ model DesignJob {
   requiredText          String?               @map("required_text")
   dimensions            String?
   targetPlatform        String?               @map("target_platform")
-  preferredTemplateNote String?               @map("preferred_template_note")
-  templateId            String?               @map("template_id")
-  templateVersionId     String?               @map("template_version_id")
   referenceNotes        String?               @map("reference_notes")
   notes                 String?
   dueDate               DateTime?             @map("due_date") @db.Date
@@ -430,20 +418,15 @@ model DesignJob {
   organisation          Organisation          @relation(fields: [organisationId], references: [id], onDelete: Restrict)
   member                Member?               @relation(fields: [memberId], references: [id], onDelete: SetNull)
   event                 Event?                @relation(fields: [organisationId, eventId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
-  template              Template?             @relation(fields: [organisationId, templateId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
-  templateVersion       TemplateVersion?      @relation(fields: [organisationId, templateId, templateVersionId], references: [organisationId, templateId, id], onDelete: NoAction, onUpdate: NoAction)
   birthdayPreparations  BirthdayPreparation[]
   eventMaterials        EventMaterial[]
   history               DesignJobHistory[]
-  creativeDispatches    CreativeJobDispatch[]
   exportRecords         ExportRecord[]
 
   @@unique([organisationId, id])
   @@index([organisationId, status])
   @@index([organisationId, memberId])
   @@index([organisationId, eventId])
-  @@index([organisationId, templateId])
-  @@index([organisationId, templateVersionId])
   @@index([organisationId, dueDate])
   @@map("design_jobs")
 }
@@ -466,42 +449,10 @@ model DesignJobHistory {
 }
 
 // -----------------------------------------------------------------------------
-// TEMPLATES, CREATIVE STORAGE & WINDOWS CREATIVE AGENT (Milestone 5.1)
+// FINISHED FLYER EXPORTS & PRIVATE OBJECT STORAGE
 // -----------------------------------------------------------------------------
 
-enum TemplateStudioType {
-  AFFINITY_PHOTO
-  AFFINITY_DESIGNER
-  AFFINITY_PUBLISHER
-  AFFINITY_STUDIO
-}
-
-enum TemplateFileFormat {
-  PSD
-  AF
-  AFPHOTO
-  AFDESIGN
-  AFPUB
-}
-
-enum TemplateInspectionStatus {
-  PENDING
-  INSPECTED
-  MANUAL_REQUIRED
-  FAILED
-}
-
-enum TemplateFieldType {
-  TEXT
-  IMAGE
-  DATE
-  COLOR
-}
-
 enum CreativeUploadKind {
-  TEMPLATE_MASTER
-  TEMPLATE_PREVIEW
-  WORKING_ASSET
   EXPORT_DELIVERABLE
 }
 
@@ -513,23 +464,6 @@ enum CreativeUploadStatus {
   ABANDONED
 }
 
-enum CreativeAgentStatus {
-  ACTIVE
-  REVOKED
-}
-
-enum CreativeDispatchStatus {
-  QUEUED
-  CLAIMED
-  DOWNLOADING_ASSETS
-  OPENING_TEMPLATE
-  READY_FOR_ARTIST
-  EXPORTING
-  EXPORTED
-  FAILED
-  CANCELLED
-}
-
 enum ExportFileFormat {
   PNG
   JPEG
@@ -539,109 +473,13 @@ enum ExportFileFormat {
 enum CreativeStorageCleanupReason {
   UPLOAD_ABANDONED
   UPLOAD_REJECTED
-  TEMPLATE_VERSION_RETIRED
-  DISPATCH_CLEANUP
   EXPORT_SUPERSEDED
-}
-
-model Template {
-  id              String             @id @default(cuid())
-  organisationId  String             @map("organisation_id")
-  name            String
-  normalizedName  String             @map("normalized_name")
-  category        DesignCategory     @default(GENERAL_GRAPHIC_DESIGN)
-  studioType      TemplateStudioType @map("studio_type")
-  description     String?
-  activeVersionId String?            @unique @map("active_version_id")
-  createdByUserId String             @map("created_by_user_id")
-  isActive        Boolean            @default(true) @map("is_active")
-  archivedAt      DateTime?          @map("archived_at")
-  createdAt       DateTime           @default(now()) @map("created_at")
-  updatedAt       DateTime           @updatedAt @map("updated_at")
-
-  organisation    Organisation       @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  createdByUser   User               @relation("TemplateCreator", fields: [organisationId, createdByUserId], references: [organisationId, id], onDelete: Restrict)
-  versions        TemplateVersion[]  @relation("TemplateVersions")
-  activeVersion   TemplateVersion?   @relation("ActiveTemplateVersion", fields: [organisationId, id, activeVersionId], references: [organisationId, templateId, id], onDelete: NoAction, onUpdate: NoAction)
-  designJobs      DesignJob[]
-
-  @@unique([organisationId, id])
-  @@unique([organisationId, id, activeVersionId])
-  @@index([organisationId, category, isActive])
-  @@index([organisationId, archivedAt])
-  @@index([organisationId, normalizedName])
-  @@map("templates")
-}
-
-model TemplateVersion {
-  id                 String                   @id @default(cuid())
-  organisationId     String                   @map("organisation_id")
-  templateId         String                   @map("template_id")
-  versionNumber      Int                      @map("version_number")
-  format             TemplateFileFormat
-  storageBucket      String                   @map("storage_bucket")
-  storageKey         String                   @unique @map("storage_key")
-  previewStorageKey  String?                  @unique @map("preview_storage_key")
-  previewMimeType    String?                  @map("preview_mime_type")
-  previewByteSize    Int?                     @map("preview_byte_size")
-  originalFilename   String                   @map("original_filename")
-  mimeType           String                   @map("mime_type")
-  byteSize           Int                      @map("byte_size")
-  sha256             String
-  widthPx            Int?                     @map("width_px")
-  heightPx           Int?                     @map("height_px")
-  inspectionStatus   TemplateInspectionStatus @default(PENDING) @map("inspection_status")
-  inspectionSummary  String?                  @map("inspection_summary")
-  detectedLayersJson Json?                    @map("detected_layers_json")
-  inspectedAt        DateTime?                @map("inspected_at")
-  uploadedByUserId   String                   @map("uploaded_by_user_id")
-  uploadIntentId     String?                  @unique @map("upload_intent_id")
-  createdAt          DateTime                 @default(now()) @map("created_at")
-
-  organisation       Organisation             @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  template           Template                 @relation("TemplateVersions", fields: [organisationId, templateId], references: [organisationId, id], onDelete: Restrict)
-  activeForTemplate  Template?                @relation("ActiveTemplateVersion")
-  uploadedByUser     User                     @relation("TemplateVersionUploader", fields: [organisationId, uploadedByUserId], references: [organisationId, id], onDelete: Restrict)
-  uploadIntent       CreativeUploadIntent?    @relation(fields: [organisationId, uploadIntentId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
-  fieldMappings      TemplateFieldMapping[]
-  designJobs         DesignJob[]
-  dispatches         CreativeJobDispatch[]
-
-  @@unique([organisationId, id])
-  @@unique([organisationId, templateId, id])
-  @@unique([organisationId, uploadIntentId])
-  @@unique([templateId, versionNumber])
-  @@index([organisationId, templateId, createdAt])
-  @@map("template_versions")
-}
-
-model TemplateFieldMapping {
-  id                String            @id @default(cuid())
-  organisationId    String            @map("organisation_id")
-  templateVersionId String            @map("template_version_id")
-  fieldKey          String            @map("field_key")
-  fieldType         TemplateFieldType @map("field_type")
-  targetLayerName   String            @map("target_layer_name")
-  layerPathJson     Json?             @map("layer_path_json")
-  isRequired        Boolean           @default(false) @map("is_required")
-  defaultValue      String?           @map("default_value")
-  notes             String?
-  createdAt         DateTime          @default(now()) @map("created_at")
-  updatedAt         DateTime          @updatedAt @map("updated_at")
-
-  organisation      Organisation      @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  templateVersion   TemplateVersion   @relation(fields: [organisationId, templateVersionId], references: [organisationId, id], onDelete: Cascade)
-
-  @@unique([templateVersionId, fieldKey])
-  @@index([organisationId, templateVersionId])
-  @@map("template_field_mappings")
 }
 
 model CreativeUploadIntent {
   id                String               @id @default(cuid())
   organisationId    String               @map("organisation_id")
   requestedByUserId String?              @map("requested_by_user_id")
-  agentId           String?              @map("agent_id")
   kind              CreativeUploadKind
   idempotencyKey    String               @unique @map("idempotency_key")
   storageBucket     String               @map("storage_bucket")
@@ -661,90 +499,17 @@ model CreativeUploadIntent {
 
   organisation      Organisation         @relation(fields: [organisationId], references: [id], onDelete: Restrict)
   requestedByUser   User?                @relation("CreativeUploadRequester", fields: [organisationId, requestedByUserId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
-  agent             CreativeAgent?       @relation(fields: [organisationId, agentId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
-  templateVersion   TemplateVersion?
   exportRecord      ExportRecord?
 
   @@unique([organisationId, id])
   @@index([organisationId, status, expiresAt])
-  @@index([agentId, status])
   @@map("creative_upload_intents")
-}
-
-model CreativeAgent {
-  id                 String                @id @default(cuid())
-  organisationId     String                @map("organisation_id")
-  registeredByUserId String                @map("registered_by_user_id")
-  name               String
-  machineLabel       String                @map("machine_label")
-  tokenHash          String                @unique @map("token_hash")
-  tokenPrefix        String                @map("token_prefix")
-  status             CreativeAgentStatus   @default(ACTIVE)
-  agentVersion       String?               @map("agent_version")
-  affinityVersion    String?               @map("affinity_version")
-  capabilitiesJson   Json?                 @map("capabilities_json")
-  lastHeartbeatAt    DateTime?             @map("last_heartbeat_at")
-  revokedAt          DateTime?             @map("revoked_at")
-  revokedByUserId    String?               @map("revoked_by_user_id")
-  revocationReason   String?               @map("revocation_reason")
-  createdAt          DateTime              @default(now()) @map("created_at")
-  updatedAt          DateTime              @updatedAt @map("updated_at")
-
-  organisation       Organisation          @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  registeredByUser   User                  @relation("CreativeAgentRegistrar", fields: [organisationId, registeredByUserId], references: [organisationId, id], onDelete: Restrict)
-  revokedByUser      User?                 @relation("CreativeAgentRevoker", fields: [organisationId, revokedByUserId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
-  dispatches         CreativeJobDispatch[]
-  uploadIntents      CreativeUploadIntent[]
-  exportRecords      ExportRecord[]
-
-  @@unique([organisationId, id])
-  @@index([organisationId, status])
-  @@map("creative_agents")
-}
-
-model CreativeJobDispatch {
-  id                String                 @id @default(cuid())
-  organisationId    String                 @map("organisation_id")
-  designJobId       String                 @map("design_job_id")
-  templateVersionId String                 @map("template_version_id")
-  assignedAgentId   String?                @map("assigned_agent_id")
-  requestedByUserId String                 @map("requested_by_user_id")
-  idempotencyKey    String                 @unique @map("idempotency_key")
-  manifestVersion   Int                    @default(1) @map("manifest_version")
-  manifestJson      Json                   @map("manifest_json")
-  status            CreativeDispatchStatus @default(QUEUED)
-  claimTokenHash    String?                @map("claim_token_hash")
-  leaseExpiresAt    DateTime?              @map("lease_expires_at")
-  claimedAt         DateTime?              @map("claimed_at")
-  readyForArtistAt  DateTime?              @map("ready_for_artist_at")
-  completedAt       DateTime?              @map("completed_at")
-  failedAt          DateTime?              @map("failed_at")
-  errorCode         String?                @map("error_code")
-  errorMessage      String?                @map("error_message")
-  createdAt         DateTime               @default(now()) @map("created_at")
-  updatedAt         DateTime               @updatedAt @map("updated_at")
-
-  organisation      Organisation           @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  designJob         DesignJob              @relation(fields: [organisationId, designJobId], references: [organisationId, id], onDelete: Cascade)
-  templateVersion   TemplateVersion        @relation(fields: [organisationId, templateVersionId], references: [organisationId, id], onDelete: Restrict)
-  assignedAgent     CreativeAgent?         @relation(fields: [organisationId, assignedAgentId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
-  requestedByUser   User                   @relation("CreativeDispatchRequester", fields: [organisationId, requestedByUserId], references: [organisationId, id], onDelete: Restrict)
-  exportRecords     ExportRecord[]
-
-  @@unique([organisationId, id])
-  @@unique([organisationId, designJobId, id])
-  @@index([organisationId, status, createdAt])
-  @@index([designJobId, createdAt])
-  @@index([assignedAgentId, status])
-  @@map("creative_job_dispatches")
 }
 
 model ExportRecord {
   id                    String               @id @default(cuid())
   organisationId        String               @map("organisation_id")
   designJobId           String               @map("design_job_id")
-  dispatchId            String?              @map("dispatch_id")
-  uploadedByAgentId     String?              @map("uploaded_by_agent_id")
   uploadedByUserId      String?              @map("uploaded_by_user_id")
   uploadIntentId        String?              @unique @map("upload_intent_id")
   format                ExportFileFormat
@@ -760,19 +525,19 @@ model ExportRecord {
   ownerApprovedAt       DateTime?            @map("owner_approved_at")
   ownerApprovedByUserId String?              @map("owner_approved_by_user_id")
   publishedAt           DateTime?            @map("published_at")
+  variantLabel          String?              @map("variant_label")
+  revisionNote          String?              @map("revision_note")
+  isFinal               Boolean              @default(false) @map("is_final")
   createdAt             DateTime             @default(now()) @map("created_at")
 
   organisation          Organisation         @relation(fields: [organisationId], references: [id], onDelete: Restrict)
   designJob             DesignJob            @relation(fields: [organisationId, designJobId], references: [organisationId, id], onDelete: Cascade)
-  dispatch              CreativeJobDispatch? @relation(fields: [organisationId, designJobId, dispatchId], references: [organisationId, designJobId, id], onDelete: NoAction, onUpdate: NoAction)
-  uploadedByAgent       CreativeAgent?       @relation(fields: [organisationId, uploadedByAgentId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
   uploadedByUser        User?                @relation("ExportUploader", fields: [organisationId, uploadedByUserId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
   ownerApprovedByUser   User?                @relation("ExportOwnerApprover", fields: [organisationId, ownerApprovedByUserId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
   uploadIntent          CreativeUploadIntent? @relation(fields: [organisationId, uploadIntentId], references: [organisationId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([organisationId, uploadIntentId])
   @@index([organisationId, designJobId, createdAt])
-  @@index([dispatchId])
   @@map("export_records")
 }
 
@@ -977,4 +742,30 @@ model EventReminder {
   @@unique([eventId, leadDays])
   @@index([organisationId, scheduledForDate, status])
   @@map("event_reminders")
+}
+
+// -----------------------------------------------------------------------------
+// SAVED POST CAPTION TEMPLATES (Designer Workflow Upgrades)
+// -----------------------------------------------------------------------------
+
+enum CaptionTemplateCategory {
+  BIRTHDAY
+  EVENT
+  GENERAL
+}
+
+model CaptionTemplate {
+  id             String                  @id @default(cuid())
+  organisationId String                  @map("organisation_id")
+  title          String
+  category       CaptionTemplateCategory @default(BIRTHDAY)
+  body           String
+  isDefault      Boolean                 @default(false) @map("is_default")
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+
+  organisation   Organisation            @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+
+  @@index([organisationId, category])
+  @@map("caption_templates")
 }

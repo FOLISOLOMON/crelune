@@ -1,4 +1,4 @@
-﻿# CRELUNE — Master Agent Instructions
+# CRELUNE — Master Agent Instructions
 
 **Document:** Central Agent Operating Instructions  
 **Project:** CRELUNE  
@@ -71,8 +71,7 @@ It should bring together:
 - Birthdays and reminders.
 - Creative responsibilities.
 - Design jobs.
-- Templates.
-- Creative assets.
+- Finished flyer deliverables (PNG, JPEG, PDF).
 - Events and programmes.
 - Production progress.
 - Creative application workflows.
@@ -138,7 +137,7 @@ Keep the architecture maintainable and extensible without implementing future co
 
 # 6. Product Platforms
 
-CRELUNE is intended to have three connected experiences.
+CRELUNE is intended to have two connected experiences.
 
 ## 6.1 CRELUNE Web
 
@@ -149,14 +148,12 @@ Expected modules include:
 - Dashboard.
 - Members.
 - Birthdays.
-- Design Management.
-- Templates.
-- Asset Library.
+- Design Management (flyer briefs, status pipeline, finished PNG/JPEG/PDF uploads, publish approval).
 - Events and Programmes.
 - Notifications.
 - Settings.
 
-The web application is the main place for organising and managing creative operations.
+The web application is the main place for organising and managing church birthday, event, and flyer operations.
 
 ## 6.2 CRELUNE Mobile
 
@@ -168,7 +165,7 @@ Expected capabilities include:
 - Member access.
 - Birthday calendar.
 - Event information.
-- Design progress.
+- Design progress and finished flyer preview/approval.
 - Photo uploads.
 - Notifications.
 
@@ -176,23 +173,7 @@ Do not implement the mobile application as a WebView.
 
 The exact mobile operating-system scope must follow an explicit Product Owner decision.
 
-## 6.3 CRELUNE Windows Creative Agent
-
-A local Windows application that connects CRELUNE to the user's creative environment.
-
-Its responsibilities may include:
-
-- Receiving authorised creative jobs.
-- Downloading assets.
-- Preparing working directories.
-- Coordinating supported Affinity operations.
-- Managing exports.
-- Uploading deliverables.
-- Reporting status.
-
-The Agent must have restricted permissions and must not execute arbitrary commands from remote job instructions.
-
-## 6.4 Shared Architecture
+## 6.3 Shared Architecture
 
 The platforms should share approved backend services, business rules, data models, and API contracts.
 
@@ -231,7 +212,7 @@ Prefer a maintainable architecture with clear boundaries.
 
 # 8. Specialist Skills
 
-The following nine specialist skills form the CRELUNE engineering team.
+The following eight specialist skills form the CRELUNE engineering team.
 
 | Skill | Responsibility |
 |---|---|
@@ -241,7 +222,6 @@ The following nine specialist skills form the CRELUNE engineering team.
 | `crelune-backend` | Backend and APIs |
 | `crelune-database` | Database architecture |
 | `crelune-mobile` | Mobile application |
-| `crelune-affinity-integration` | Affinity and Windows Agent integration |
 | `crelune-security` | Security and privacy |
 | `crelune-qa` | Testing and quality assurance |
 
@@ -253,7 +233,7 @@ Examples:
 
 - A member form involves UI/UX, frontend, backend, database, and QA.
 - Birthday reminders involve product architecture, backend, database, mobile, security, and QA.
-- Affinity automation involves product architecture, backend, database, Windows Agent integration, security, and QA.
+- Finished flyer uploads involve UI/UX, frontend, backend, database, security, and QA.
 
 Do not assume a skill has been followed merely because its name is mentioned.
 
@@ -300,8 +280,6 @@ README.md
 │   └── SKILL.md
 ├── crelune-mobile/
 │   └── SKILL.md
-├── crelune-affinity-integration/
-│   └── SKILL.md
 ├── crelune-security/
 │   └── SKILL.md
 └── crelune-qa/
@@ -317,7 +295,6 @@ docs/
 ├── TECHNICAL_DECISIONS.md
 ├── TESTING_STRATEGY.md
 ├── CHANGELOG.md
-├── affinity/
 └── milestones/
 ```
 
@@ -391,17 +368,9 @@ Follow the approved milestone order.
 - Document technical decisions.
 - Establish development standards.
 
-## Milestone 1 — Affinity Technical Validation
+## Milestone 1 — Retired (Affinity Technical Validation)
 
-- Verify Affinity 3.3 capabilities.
-- Investigate official scripting documentation.
-- Test native Affinity documents.
-- Test PSD imports.
-- Identify automation limitations.
-- Document supported operations.
-- Validate a safe creative handoff.
-
-Do not build production automation around unverified APIs.
+Empirically verified that Affinity 3.3.1 on Windows has no headless CLI scripting and an inactive MCP socket (`33001`). Affinity integration, PSD templates, and the Windows Creative Agent were subsequently retired by Product Owner decision (ADR 017).
 
 ## Milestone 2 — Web Foundation
 
@@ -432,16 +401,9 @@ This is the first major user-facing feature set.
 - Member and event relationships.
 - Review and approval workflow.
 
-## Milestone 5 — Templates and Affinity Integration
+## Milestone 5 — Retired (Templates and Affinity Integration)
 
-- Template registration.
-- Template inspection.
-- Field mapping.
-- Windows Agent foundation.
-- Supported Affinity operations.
-- Export verification.
-
-Only implement operations validated in Milestone 1.
+Superseded by **ADR 017**. Template registration, PSD inspection, field mapping, dispatch queues, and the Windows Creative Agent were removed. Manual finished-flyer uploads (`ExportRecord`, `PNG`/`JPEG`/`PDF`) are retained directly on Design Jobs.
 
 ## Milestone 6 — Mobile Application
 
@@ -463,14 +425,9 @@ Follow the approved platform scope.
 - Linked design jobs.
 - Programme materials.
 
-## Milestone 8 — Asset Library
+## Milestone 8 — Removed Placeholder (Asset Library)
 
-- Asset registration.
-- Upload and storage.
-- Asset categorisation.
-- Search.
-- Retrieval.
-- Usage references.
+Removed from active navigation and roadmap by Product Owner decision (**ADR 017**) to keep CRELUNE focused on church birthdays, events, and flyer management.
 
 ## Milestone 9 — Quality Assurance and Release
 
@@ -587,8 +544,7 @@ Important rules:
 - Leap-day behaviour must be explicitly defined.
 - Reminder generation must prevent duplicates.
 - Design-job statuses must follow approved transitions.
-- Original templates must remain unchanged.
-- Member photographs must remain private unless authorised.
+- Member photographs and uploaded flyers must remain private unless authorised.
 - Publication must not be inferred from export success.
 - Important operations must be recoverable and auditable.
 

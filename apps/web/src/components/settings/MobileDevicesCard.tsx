@@ -12,7 +12,7 @@ import {
   CardTitle,
 } from '@crelune/ui';
 import type { MobileDeviceSummary } from '@crelune/shared';
-import { formatDateTimeDisplay } from '@/lib/templates/template-ui-utils';
+import { formatDateTimeDisplay } from '@/lib/designs/design-form-utils';
 
 export interface MobileDevicesCardProps {
   initialDevices: MobileDeviceSummary[];

@@ -510,3 +510,54 @@ export function buildBirthdayReminderIdempotencyKey(
 ): string {
   return `bday:${memberId}:${targetYear}:${leadDays}`;
 }
+
+const WEEKDAY_SHORT_NAMES = [
+  'Sun',
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+] as const;
+
+const MONTH_SHORT_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+/**
+ * Formats a civil ISO date (`YYYY-MM-DD`) with its weekday strictly in UTC
+ * so it never shifts across timezones (e.g. `2026-11-29` -> `Sun, 29 Nov 2026`).
+ */
+export function formatCivilDateWithWeekday(
+  isoDate: string | null | undefined
+): string {
+  if (!isoDate) return 'No date';
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return isoDate;
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10);
+  const day = Number.parseInt(match[3], 10);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day
+  ) {
+    return isoDate;
+  }
+  const weekday = WEEKDAY_SHORT_NAMES[dt.getUTCDay()] ?? '';
+  const monthLabel = MONTH_SHORT_NAMES[month - 1] ?? match[2];
+  return `${weekday}, ${day} ${monthLabel} ${year}`;
+}
