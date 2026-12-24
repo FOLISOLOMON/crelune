@@ -8,12 +8,14 @@ import React, {
   useState,
 } from 'react';
 import { AppState } from 'react-native';
+import { focusManager } from '@tanstack/react-query';
+import { mobileSessionManager } from '@/auth/runtime';
 import type { StoredMobileCredentials } from '@/auth/secure-store';
 import {
   type SessionManager,
   type SessionSnapshot,
 } from '@/auth/session-manager';
-import { mobileSessionManager } from '@/auth/runtime';
+import type { SafeMobileRoute } from '@/notifications/deep-link';
 import { useNetworkStatus } from '@/providers/NetworkProvider';
 
 export interface AuthContextValue {
@@ -23,9 +25,12 @@ export interface AuthContextValue {
   device: StoredMobileCredentials['device'] | null;
   notice: string | null;
   isAuthenticated: boolean;
+  pendingRoute: SafeMobileRoute | null;
   login: (email: string, password: string) => Promise<StoredMobileCredentials>;
   logout: () => Promise<void>;
   clearNotice: () => void;
+  setPendingRoute: (route: SafeMobileRoute | null) => void;
+  consumePendingRoute: () => SafeMobileRoute | null;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -46,6 +51,22 @@ export function AuthProvider({
   const [snapshot, setSnapshot] = useState<SessionSnapshot>(() =>
     sessionManager.getSnapshot()
   );
+  const [pendingRoute, setPendingRouteState] = useState<SafeMobileRoute | null>(
+    null
+  );
+  const pendingRouteRef = useRef<SafeMobileRoute | null>(null);
+
+  const setPendingRoute = useCallback((route: SafeMobileRoute | null) => {
+    pendingRouteRef.current = route;
+    setPendingRouteState(route);
+  }, []);
+
+  const consumePendingRoute = useCallback((): SafeMobileRoute | null => {
+    const current = pendingRouteRef.current;
+    pendingRouteRef.current = null;
+    setPendingRouteState(null);
+    return current;
+  }, []);
 
   useEffect(() => {
     const unsubscribe = sessionManager.subscribe((next) => {
@@ -61,13 +82,17 @@ export function AuthProvider({
     return unsubscribe;
   }, [sessionManager]);
 
-  // Foreground resume triggers single-flight proactive refresh only when authenticated & online
+  // Foreground resume drives React Query focusManager + single-flight proactive refresh when online
   useEffect(() => {
     let lastState: string = AppState.currentState ?? 'active';
+    focusManager.setFocused(lastState === 'active');
+
     const subscription = AppState.addEventListener('change', (nextState) => {
+      const isActive = nextState === 'active';
+      focusManager.setFocused(isActive);
+
       const resumedFromBackground =
-        (lastState === 'background' || lastState === 'inactive') &&
-        nextState === 'active';
+        (lastState === 'background' || lastState === 'inactive') && isActive;
       lastState = nextState;
 
       if (resumedFromBackground && isOnlineRef.current) {
@@ -85,10 +110,10 @@ export function AuthProvider({
     [sessionManager]
   );
 
-  const logout = useCallback(
-    () => sessionManager.logout(),
-    [sessionManager]
-  );
+  const logout = useCallback(async () => {
+    setPendingRoute(null);
+    await sessionManager.logout();
+  }, [sessionManager, setPendingRoute]);
 
   const clearNotice = useCallback(
     () => sessionManager.clearNotice(),
@@ -104,11 +129,22 @@ export function AuthProvider({
       notice: snapshot.notice,
       isAuthenticated:
         snapshot.status === 'authenticated' && snapshot.credentials !== null,
+      pendingRoute,
       login,
       logout,
       clearNotice,
+      setPendingRoute,
+      consumePendingRoute,
     }),
-    [snapshot, login, logout, clearNotice]
+    [
+      snapshot,
+      pendingRoute,
+      login,
+      logout,
+      clearNotice,
+      setPendingRoute,
+      consumePendingRoute,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

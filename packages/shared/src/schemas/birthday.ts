@@ -35,11 +35,15 @@ export const BIRTHDAY_PREP_STATUS_LABELS: Record<BirthdayPrepStatus, string> = {
 export const NOTIFICATION_LIST_DEFAULT_LIMIT = 25;
 export const NOTIFICATION_LIST_MAX_LIMIT = 100;
 
-export type NotificationType = 'BIRTHDAY_REMINDER' | 'SYSTEM';
+export type NotificationType =
+  | 'BIRTHDAY_REMINDER'
+  | 'EVENT_REMINDER'
+  | 'SYSTEM';
 
 export interface NotificationItem {
   id: string;
   memberId: string | null;
+  eventId?: string | null;
   birthdayReminderId: string | null;
   type: NotificationType;
   title: string;

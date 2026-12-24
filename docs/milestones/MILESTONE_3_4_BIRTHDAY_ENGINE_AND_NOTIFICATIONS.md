@@ -100,3 +100,4 @@ Executed after the full integration suite:
 - **UI deferred cleanly:** Member directory UI, birthday calendar UI, notification inbox/bell UI, and owner preference settings UI belong to **Stage 3.5 / Stage 3.6** and were intentionally not implemented here.
 - **External scheduler deferred cleanly:** `POST /api/cron/birthday-reminders` is implemented and protected with `CRON_SECRET`; external cron invocation setup depends on Product Owner hosting selection.
 - **Serial PG integration execution:** [`apps/web/scripts/run-pg-integration.mjs`](file:///d:/Projects/Crelune/apps/web/scripts/run-pg-integration.mjs) runs PostgreSQL integration files serially (`--no-file-parallelism --testTimeout=30000`) so parallel test suites do not contend on Neon `development` pools/storage or cross-interfere with multi-owner cron test fixtures.
+

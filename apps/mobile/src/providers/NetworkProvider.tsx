@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
+import { onlineManager } from '@tanstack/react-query';
 
 export interface NetworkContextValue {
   isOnline: boolean;
@@ -17,7 +18,7 @@ const NetworkContext = createContext<NetworkContextValue>({
   isChecking: true,
 });
 
-function deriveOnlineState(state: NetInfoState): boolean {
+export function deriveOnlineState(state: NetInfoState): boolean {
   if (state.isConnected === false) return false;
   if (state.isInternetReachable === false) return false;
   return true;
@@ -30,23 +31,24 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
 
+    const applyState = (state: NetInfoState) => {
+      if (!active) return;
+      const nextOnline = deriveOnlineState(state);
+      setIsOnline(nextOnline);
+      setIsChecking(false);
+      onlineManager.setOnline(nextOnline);
+    };
+
     NetInfo.fetch()
-      .then((state) => {
-        if (!active) return;
-        setIsOnline(deriveOnlineState(state));
-        setIsChecking(false);
-      })
+      .then(applyState)
       .catch(() => {
         if (!active) return;
         setIsOnline(true);
         setIsChecking(false);
+        onlineManager.setOnline(true);
       });
 
-    const unsubscribe = NetInfo.addEventListener((state) => {
-      if (!active) return;
-      setIsOnline(deriveOnlineState(state));
-      setIsChecking(false);
-    });
+    const unsubscribe = NetInfo.addEventListener(applyState);
 
     return () => {
       active = false;

@@ -17,6 +17,7 @@ import type { MobileDeviceMetadataInput, MobilePlatform } from '@crelune/shared'
 export class MobileConfigError extends Error {
   constructor(message: string) {
     super(message);
+    Object.setPrototypeOf(this, new.target.prototype);
     this.name = 'MobileConfigError';
   }
 }
@@ -33,6 +34,23 @@ function isAllowedDevHttpHost(hostname: string): boolean {
     return true;
   }
   return PRIVATE_LAN_IPV4_PATTERNS.some((pattern) => pattern.test(lower));
+}
+
+function readNonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0
+    ? value.trim()
+    : null;
+}
+
+function extractDevLanApiBaseUrl(hostUri: unknown): string | null {
+  const raw = readNonEmptyString(hostUri);
+  if (!raw) return null;
+  const withoutScheme = raw.replace(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//, '');
+  const host = withoutScheme.split('/')[0]?.split(':')[0] ?? '';
+  if (PRIVATE_LAN_IPV4_PATTERNS.some((pattern) => pattern.test(host))) {
+    return `http://${host}:3000`;
+  }
+  return null;
 }
 
 export function validateApiBaseUrl(
@@ -97,20 +115,22 @@ export function resolveMobileApiBaseUrl(options?: {
   const platformOs = options?.platformOs ?? Platform.OS;
 
   const extra = Constants.expoConfig?.extra as
-    | { apiBaseUrl?: string | null }
+    | { apiBaseUrl?: unknown }
     | undefined;
   const configured =
-    options?.overrideUrl ??
-    process.env.EXPO_PUBLIC_API_BASE_URL ??
-    extra?.apiBaseUrl ??
-    null;
+    readNonEmptyString(options?.overrideUrl) ??
+    readNonEmptyString(process.env.EXPO_PUBLIC_API_BASE_URL) ??
+    readNonEmptyString(extra?.apiBaseUrl);
 
-  if (configured && configured.trim().length > 0) {
+  if (configured) {
     return validateApiBaseUrl(configured, { isDev });
   }
 
   if (isDev) {
-    return validateApiBaseUrl(getDefaultDevApiBaseUrl(platformOs), { isDev: true });
+    const devFallback =
+      extractDevLanApiBaseUrl(Constants.expoConfig?.hostUri) ??
+      getDefaultDevApiBaseUrl(platformOs);
+    return validateApiBaseUrl(devFallback, { isDev: true });
   }
 
   throw new MobileConfigError(

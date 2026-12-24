@@ -201,26 +201,28 @@ describe('completeTemplateVersionUpload — Stage 5.2.2 Safe PSD Fallback', () =
       return fn(tx);
     });
 
-    versionFindFirstMock.mockResolvedValue({
-      id: 'ver-1',
-      templateId,
-      versionNumber: 1,
-      format: 'PSD',
-      originalFilename: 'test-psd.psd',
-      mimeType: 'image/vnd.adobe.photoshop',
-      byteSize: psdBytes.byteLength,
-      sha256: psdSha,
-      widthPx: 1440,
-      heightPx: 1800,
-      previewStorageKey: null,
-      inspectionStatus: 'MANUAL_REQUIRED',
-      inspectionSummary:
-        'PSD header validated; automatic layer inspection is disabled for safety. Complete layer inspection and field mapping manually in Affinity.',
-      inspectedAt: null,
-      detectedLayersJson: null,
-      createdAt: now,
-      fieldMappings: [],
-    });
+    versionFindFirstMock
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 'ver-1',
+        templateId,
+        versionNumber: 1,
+        format: 'PSD',
+        originalFilename: 'test-psd.psd',
+        mimeType: 'image/vnd.adobe.photoshop',
+        byteSize: psdBytes.byteLength,
+        sha256: psdSha,
+        widthPx: 1440,
+        heightPx: 1800,
+        previewStorageKey: null,
+        inspectionStatus: 'MANUAL_REQUIRED',
+        inspectionSummary:
+          'PSD header validated; automatic layer inspection is disabled for safety. Complete layer inspection and field mapping manually in Affinity.',
+        inspectedAt: null,
+        detectedLayersJson: null,
+        createdAt: now,
+        fieldMappings: [],
+      });
 
     const result = await completeTemplateVersionUpload(
       actor,
@@ -298,6 +300,257 @@ describe('completeTemplateVersionUpload — Stage 5.2.2 Safe PSD Fallback', () =
 
     expect(storage.deleteObject).toHaveBeenCalledWith(stagingKey);
     expect(transactionMock).not.toHaveBeenCalled();
+  });
+
+  it('promotes verified objects via copyPrivateObject BEFORE prisma.$transaction begins (zero storage I/O inside transaction)', async () => {
+    const psdBytes = buildPsdHeaderBytes({ width: 1080, height: 1350 });
+    const psdSha = sha256Hex(psdBytes);
+    const callOrder: string[] = [];
+    let insideTransaction = false;
+    const storageCallsInsideTx: string[] = [];
+
+    const baseStorage = createMemoryStorage({
+      [stagingKey]: { body: psdBytes, contentType: 'image/vnd.adobe.photoshop' },
+    });
+    const storage: CreativeObjectStorageProvider = {
+      ...baseStorage,
+      headObject: vi.fn(async (key: string) => {
+        if (insideTransaction) storageCallsInsideTx.push(`head:${key}`);
+        callOrder.push('headObject');
+        return baseStorage.headObject(key);
+      }),
+      copyPrivateObject: vi.fn(async ({ sourceKey, destinationKey }) => {
+        if (insideTransaction) storageCallsInsideTx.push(`copy:${destinationKey}`);
+        callOrder.push('copyPrivateObject');
+        const obj = await baseStorage.getObjectBounded(sourceKey, 100 * 1024 * 1024);
+        await baseStorage.putPrivateObject({
+          key: destinationKey,
+          body: obj.body,
+          contentType: obj.contentType ?? 'application/octet-stream',
+        });
+      }),
+      putPrivateObject: vi.fn(async (input) => {
+        if (insideTransaction) storageCallsInsideTx.push(`put:${input.key}`);
+        callOrder.push('putPrivateObject');
+        return baseStorage.putPrivateObject(input);
+      }),
+    };
+
+    templateFindFirstMock
+      .mockResolvedValueOnce({ id: templateId, isActive: true, archivedAt: null })
+      .mockResolvedValueOnce({
+        id: templateId,
+        name: 'Flyer',
+        category: 'BIRTHDAY_FLYER',
+        studioType: 'AFFINITY_DESIGNER',
+        description: null,
+        isActive: true,
+        archivedAt: null,
+        activeVersionId: 'ver-1',
+        createdAt: now,
+        updatedAt: now,
+        versions: [
+          {
+            id: 'ver-1',
+            templateId,
+            versionNumber: 1,
+            format: 'PSD',
+            originalFilename: 'test-psd.psd',
+            mimeType: 'image/vnd.adobe.photoshop',
+            byteSize: psdBytes.byteLength,
+            sha256: psdSha,
+            widthPx: 1080,
+            heightPx: 1350,
+            previewStorageKey: null,
+            inspectionStatus: 'MANUAL_REQUIRED',
+            inspectionSummary:
+              'PSD header validated; automatic layer inspection is disabled for safety. Complete layer inspection and field mapping manually in Affinity.',
+            inspectedAt: null,
+            createdAt: now,
+          },
+        ],
+      });
+
+    intentFindFirstMock.mockResolvedValue({
+      id: intentId,
+      organisationId: actor.organisationId,
+      kind: 'TEMPLATE_MASTER',
+      status: 'PENDING',
+      storageBucket: 'crelune-dev-creative',
+      storageKey: stagingKey,
+      expectedMimeType: 'image/vnd.adobe.photoshop',
+      expectedByteSize: psdBytes.byteLength,
+      expectedSha256: psdSha,
+      maxAllowedBytes: 100 * 1024 * 1024,
+      expiresAt,
+    });
+
+    versionFindFirstMock
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 'ver-1',
+        templateId,
+        versionNumber: 1,
+        format: 'PSD',
+        originalFilename: 'test-psd.psd',
+        mimeType: 'image/vnd.adobe.photoshop',
+        byteSize: psdBytes.byteLength,
+        sha256: psdSha,
+        widthPx: 1080,
+        heightPx: 1350,
+        previewStorageKey: null,
+        inspectionStatus: 'MANUAL_REQUIRED',
+        inspectionSummary:
+          'PSD header validated; automatic layer inspection is disabled for safety. Complete layer inspection and field mapping manually in Affinity.',
+        inspectedAt: null,
+        detectedLayersJson: null,
+        createdAt: now,
+        fieldMappings: [],
+      });
+
+    transactionMock.mockImplementation(async (fn: (tx: unknown) => Promise<string>) => {
+      callOrder.push('transactionStart');
+      insideTransaction = true;
+      try {
+        const tx = {
+          $queryRaw: vi.fn(async () => [{ id: templateId, is_active: true, archived_at: null }]),
+          creativeUploadIntent: { updateMany: vi.fn(async () => ({ count: 1 })) },
+          templateVersion: {
+            findFirst: vi.fn(async () => null),
+            create: vi.fn(async () => ({ id: 'ver-1' })),
+          },
+          template: { update: vi.fn(async () => ({})) },
+        };
+        return await fn(tx);
+      } finally {
+        insideTransaction = false;
+        callOrder.push('transactionEnd');
+      }
+    });
+
+    await completeTemplateVersionUpload(
+      actor,
+      templateId,
+      { uploadIntentId: intentId, activateImmediately: true },
+      { storage, now: () => now }
+    );
+
+    expect(storageCallsInsideTx).toEqual([]);
+    expect(storage.copyPrivateObject).toHaveBeenCalledTimes(1);
+    expect(storage.putPrivateObject).not.toHaveBeenCalled();
+    expect(callOrder.indexOf('copyPrivateObject')).toBeLessThan(
+      callOrder.indexOf('transactionStart')
+    );
+  });
+
+  it('falls back to putPrivateObject if copyPrivateObject fails transiently', async () => {
+    const psdBytes = buildPsdHeaderBytes({ width: 1080, height: 1350 });
+    const psdSha = sha256Hex(psdBytes);
+    const baseStorage = createMemoryStorage({
+      [stagingKey]: { body: psdBytes, contentType: 'image/vnd.adobe.photoshop' },
+    });
+    const storage: CreativeObjectStorageProvider = {
+      ...baseStorage,
+      copyPrivateObject: vi.fn(async () => {
+        throw new Error('Transient CopyObject failure');
+      }),
+    };
+
+    templateFindFirstMock
+      .mockResolvedValueOnce({ id: templateId, isActive: true, archivedAt: null })
+      .mockResolvedValueOnce({
+        id: templateId,
+        name: 'Flyer',
+        category: 'BIRTHDAY_FLYER',
+        studioType: 'AFFINITY_DESIGNER',
+        description: null,
+        isActive: true,
+        archivedAt: null,
+        activeVersionId: 'ver-1',
+        createdAt: now,
+        updatedAt: now,
+        versions: [
+          {
+            id: 'ver-1',
+            templateId,
+            versionNumber: 1,
+            format: 'PSD',
+            originalFilename: 'test-psd.psd',
+            mimeType: 'image/vnd.adobe.photoshop',
+            byteSize: psdBytes.byteLength,
+            sha256: psdSha,
+            widthPx: 1080,
+            heightPx: 1350,
+            previewStorageKey: null,
+            inspectionStatus: 'MANUAL_REQUIRED',
+            inspectionSummary:
+              'PSD header validated; automatic layer inspection is disabled for safety. Complete layer inspection and field mapping manually in Affinity.',
+            inspectedAt: null,
+            createdAt: now,
+          },
+        ],
+      });
+
+    intentFindFirstMock.mockResolvedValue({
+      id: intentId,
+      organisationId: actor.organisationId,
+      kind: 'TEMPLATE_MASTER',
+      status: 'PENDING',
+      storageBucket: 'crelune-dev-creative',
+      storageKey: stagingKey,
+      expectedMimeType: 'image/vnd.adobe.photoshop',
+      expectedByteSize: psdBytes.byteLength,
+      expectedSha256: psdSha,
+      maxAllowedBytes: 100 * 1024 * 1024,
+      expiresAt,
+    });
+
+    versionFindFirstMock
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 'ver-1',
+        templateId,
+        versionNumber: 1,
+        format: 'PSD',
+        originalFilename: 'test-psd.psd',
+        mimeType: 'image/vnd.adobe.photoshop',
+        byteSize: psdBytes.byteLength,
+        sha256: psdSha,
+        widthPx: 1080,
+        heightPx: 1350,
+        previewStorageKey: null,
+        inspectionStatus: 'MANUAL_REQUIRED',
+        inspectionSummary:
+          'PSD header validated; automatic layer inspection is disabled for safety. Complete layer inspection and field mapping manually in Affinity.',
+        inspectedAt: null,
+        detectedLayersJson: null,
+        createdAt: now,
+        fieldMappings: [],
+      });
+
+    transactionMock.mockImplementation(async (fn: (tx: unknown) => Promise<string>) => {
+      const tx = {
+        $queryRaw: vi.fn(async () => [{ id: templateId, is_active: true, archived_at: null }]),
+        creativeUploadIntent: { updateMany: vi.fn(async () => ({ count: 1 })) },
+        templateVersion: {
+          findFirst: vi.fn(async () => null),
+          create: vi.fn(async () => ({ id: 'ver-1' })),
+        },
+        template: { update: vi.fn(async () => ({})) },
+      };
+      return fn(tx);
+    });
+
+    const result = await completeTemplateVersionUpload(
+      actor,
+      templateId,
+      { uploadIntentId: intentId, activateImmediately: false },
+      { storage, now: () => now }
+    );
+
+    expect(result.version.id).toBe('ver-1');
+    expect(storage.copyPrivateObject).toHaveBeenCalledTimes(1);
+    expect(baseStorage.putPrivateObject).toHaveBeenCalledTimes(1);
   });
 });
 

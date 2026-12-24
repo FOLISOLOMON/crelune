@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
-import { colors, radii, spacing, typography } from '@/theme/tokens';
+import { colors, fontFamily, radii, spacing, typography } from '@/theme/tokens';
 
 export interface RoadmapMilestoneItem {
   stageLabel: string;
@@ -118,8 +118,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   badgeText: {
+    fontFamily: fontFamily.semiBold,
     fontSize: 12,
-    fontWeight: '600',
     color: colors.primary.DEFAULT,
   },
   summaryText: {
@@ -136,8 +136,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   stageTag: {
+    fontFamily: fontFamily.bold,
     fontSize: 11,
-    fontWeight: '700',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
     color: colors.primary.DEFAULT,
@@ -153,8 +153,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   noteTitle: {
+    fontFamily: fontFamily.semiBold,
     fontSize: 13,
-    fontWeight: '600',
     color: colors.text.primary,
   },
   noteBody: {

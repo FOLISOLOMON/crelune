@@ -72,3 +72,4 @@ Added explicit regression tests in [`storage-config.test.ts`](../../apps/web/src
 | Workspace Production Build | `cmd /c "npm run build"` | **PASS** — Next.js `15.5.29` build + `tsc -b` across workspace packages. |
 | Post-Test Cleanliness (`development`) | Prisma table count + `neon bucket object list` | **PASS** — `{"organisations":1,"users":1,"userPreferences":1,"authThrottles":0,"members":0,"birthdayPreparations":0,"birthdayReminders":0,"notifications":0,"auditLogs":0,"pendingStorageCleanups":0}`; `crelune-dev-member-photos` objects: `[]`. |
 | Production Isolation Check | `neon bucket list` & `neon branches get production` | **PASS** — `production` (`br-withered-moon-be8coj8h`): `[]` buckets, `written_data_bytes: 0`. |
+

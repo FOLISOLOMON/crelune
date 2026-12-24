@@ -17,6 +17,8 @@ import {
 import {
   BIRTHDAY_PREP_STATUS_LABELS,
   DESIGN_JOB_STATUS_LABELS,
+  EVENT_CATEGORY_LABELS,
+  EVENT_STATUS_LABELS,
 } from '@crelune/shared';
 import { resolveAuthenticatedOwner } from '@/lib/auth/owner-guard';
 import { getDashboardSnapshot } from '@/lib/dashboard/dashboard-service';
@@ -25,6 +27,7 @@ import {
   getBirthdayPrepBadgeVariant,
   getDesignStatusBadgeVariant,
 } from '@/lib/designs/design-form-utils';
+import { getEventStatusBadgeVariant } from '@/components/events/event-ui-utils';
 import {
   Card,
   CardHeader,
@@ -88,20 +91,20 @@ export default async function DashboardPage() {
     {
       title: 'Unread Notifications',
       count: String(snapshot.unreadNotificationsCount),
-      note: 'Birthday alerts & due reminders',
+      note: 'Birthday & programme reminders',
       href: '/notifications',
       icon: <Bell className="w-4 h-4 text-[#6541A5]" />,
+    },
+    {
+      title: 'Events & Programmes',
+      count: String(snapshot.upcomingEventsCount),
+      note: 'Upcoming services & special events',
+      href: '/events',
+      icon: <Calendar className="w-4 h-4 text-[#6541A5]" />,
     },
   ];
 
   const futureModules = [
-    {
-      title: 'Events & Programmes',
-      desc: 'Church event calendar, special dates, and linked flyers',
-      href: '/events',
-      milestone: 'Milestone 7',
-      icon: <Calendar className="w-5 h-5 text-[#6541A5]" />,
-    },
     {
       title: 'Private Asset Library',
       desc: 'Private high-resolution photographs and graphic assets',
@@ -142,7 +145,7 @@ export default async function DashboardPage() {
       />
 
       {/* Live Operational KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {operationalCards.map((card) => (
           <Link key={card.title} href={card.href} className="group">
             <Card
@@ -275,6 +278,68 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
+      {/* Upcoming Church Programmes */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle>Upcoming Programmes &amp; Events</CardTitle>
+            <CardDescription>
+              Church calendar dates and deliverable readiness
+            </CardDescription>
+          </div>
+          <Link
+            href="/events"
+            className="text-xs font-medium text-[#6541A5] hover:underline"
+          >
+            Open Events
+          </Link>
+        </CardHeader>
+        <CardContent>
+          {snapshot.upcomingEvents.length === 0 ? (
+            <p className="text-xs text-[#77727F]">
+              No upcoming events or programmes scheduled yet. Create one in Events &amp; Programmes.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#E8E5ED]">
+              {snapshot.upcomingEvents.map((evt) => {
+                const readyTotal =
+                  evt.materialsProgress.readyCount +
+                  evt.materialsProgress.publishedCount;
+                return (
+                  <li
+                    key={evt.id}
+                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div>
+                      <Link
+                        href={`/events/${evt.id}`}
+                        className="text-sm font-medium text-[#24212B] hover:text-[#6541A5]"
+                      >
+                        {evt.title}
+                      </Link>
+                      <p className="text-xs text-[#77727F]">
+                        {EVENT_CATEGORY_LABELS[evt.category]} ·{' '}
+                        {formatCivilIsoDisplay(evt.startDate)}
+                        {evt.startTime ? ` at ${evt.startTime}` : ''}
+                        {evt.materialsProgress.activeCount > 0
+                          ? ` · ${readyTotal}/${evt.materialsProgress.activeCount} materials ready`
+                          : ''}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={getEventStatusBadgeVariant(evt.status)}
+                      size="sm"
+                    >
+                      {EVENT_STATUS_LABELS[evt.status]}
+                    </Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Infrastructure & Scheduler Note */}
       <Card className="border-[#D3CAEC]/60 bg-white">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -298,7 +363,7 @@ export default async function DashboardPage() {
             </div>
             <div className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-[#EFEBF8] border border-[#D3CAEC] text-[#6541A5]">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Members, Birthdays, Designs &amp; Templates Active</span>
+              <span>Members, Birthdays, Designs, Templates &amp; Events Active</span>
             </div>
           </div>
         </div>

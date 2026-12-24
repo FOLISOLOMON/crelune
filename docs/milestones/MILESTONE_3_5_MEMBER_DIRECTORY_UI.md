@@ -56,3 +56,4 @@ All checks below ran after the final Stage 3.5 code edit:
 
 - No Stage 3.6 UI features were started (no birthday calendar UI, birthday dashboard widgets, birthday preparation workflow UI, notification centre UI, or reminder preferences settings UI).
 - Pre-existing unstaged files outside Stage 3.5 scope (`SessionRevokedNotice.tsx`, `owner-guard.ts`, and earlier milestone reports) remain untouched and unstaged.
+

@@ -64,6 +64,7 @@ export class AuthSessionError extends Error {
 
   constructor(code: AuthErrorCode, message: string, isTerminal = true) {
     super(message);
+    Object.setPrototypeOf(this, new.target.prototype);
     this.name = 'AuthSessionError';
     this.code = code;
     this.isTerminal = isTerminal;
@@ -76,6 +77,7 @@ export class TemporaryRefreshError extends Error {
 
   constructor(code: TemporaryErrorCode, message: string, statusCode?: number) {
     super(message);
+    Object.setPrototypeOf(this, new.target.prototype);
     this.name = 'TemporaryRefreshError';
     this.code = code;
     this.statusCode = statusCode;

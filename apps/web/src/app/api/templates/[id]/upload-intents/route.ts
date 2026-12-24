@@ -27,59 +27,59 @@ export async function POST(
     return idResult.response;
   }
 
-  const rateLimit = await consumeUploadIntentRateLimit(
-    auth.owner.profile.organisationId,
-    auth.owner.profile.id
-  );
-  if (!rateLimit.allowed) {
-    return templateJsonResponse(
-      {
-        error:
-          'Too many upload intent requests. Please wait briefly before trying again.',
-        blockedUntil: rateLimit.blockedUntil?.toISOString() ?? null,
-      },
-      429
-    );
-  }
-
-  const bodyResult = await parseJsonBodyWithLimit(request);
-  if (!bodyResult.ok) {
-    return bodyResult.response;
-  }
-
-  const rawBody = bodyResult.data;
-  if (
-    typeof rawBody !== 'object' ||
-    rawBody === null ||
-    Array.isArray(rawBody)
-  ) {
-    return templateJsonResponse(
-      { error: 'Request body must be a JSON object.' },
-      400
-    );
-  }
-
-  const record = rawBody as Record<string, unknown>;
-  if (
-    typeof record.templateId === 'string' &&
-    record.templateId.trim().length > 0 &&
-    record.templateId.trim() !== idResult.id
-  ) {
-    return templateJsonResponse(
-      { error: 'templateId in body does not match route template id.' },
-      400
-    );
-  }
-
-  const parsed = createTemplateUploadIntentRequestSchema.safeParse({
-    ...record,
-    templateId: idResult.id,
-  });
-  if (!parsed.success) {
-    return templateValidationErrorResponse(parsed.error);
-  }
-
   try {
+    const rateLimit = await consumeUploadIntentRateLimit(
+      auth.owner.profile.organisationId,
+      auth.owner.profile.id
+    );
+    if (!rateLimit.allowed) {
+      return templateJsonResponse(
+        {
+          error:
+            'Too many upload intent requests. Please wait briefly before trying again.',
+          blockedUntil: rateLimit.blockedUntil?.toISOString() ?? null,
+        },
+        429
+      );
+    }
+
+    const bodyResult = await parseJsonBodyWithLimit(request);
+    if (!bodyResult.ok) {
+      return bodyResult.response;
+    }
+
+    const rawBody = bodyResult.data;
+    if (
+      typeof rawBody !== 'object' ||
+      rawBody === null ||
+      Array.isArray(rawBody)
+    ) {
+      return templateJsonResponse(
+        { error: 'Request body must be a JSON object.' },
+        400
+      );
+    }
+
+    const record = rawBody as Record<string, unknown>;
+    if (
+      typeof record.templateId === 'string' &&
+      record.templateId.trim().length > 0 &&
+      record.templateId.trim() !== idResult.id
+    ) {
+      return templateJsonResponse(
+        { error: 'templateId in body does not match route template id.' },
+        400
+      );
+    }
+
+    const parsed = createTemplateUploadIntentRequestSchema.safeParse({
+      ...record,
+      templateId: idResult.id,
+    });
+    if (!parsed.success) {
+      return templateValidationErrorResponse(parsed.error);
+    }
+
     const result = await createTemplateUploadIntent(
       {
         userId: auth.owner.profile.id,

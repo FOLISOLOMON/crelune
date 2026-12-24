@@ -47,6 +47,7 @@ import {
   createCreativeObjectStorageProvider,
   type CreativeObjectStorageProvider,
 } from '@/lib/storage/creative-storage';
+import { StorageKeyViolationError } from '@/lib/storage/storage-config';
 import {
   assertKeyMatchesTemplateMasterScope,
   assertKeyMatchesTemplateMasterStagingScope,
@@ -1052,6 +1053,37 @@ export async function createTemplateUploadIntent(
   };
 }
 
+async function promoteVerifiedCreativeObject(
+  storage: CreativeObjectStorageProvider,
+  params: {
+    sourceKey: string;
+    destinationKey: string;
+    body: Uint8Array;
+    contentType: string;
+  }
+): Promise<void> {
+  if (typeof storage.copyPrivateObject === 'function') {
+    try {
+      await storage.copyPrivateObject({
+        sourceKey: params.sourceKey,
+        destinationKey: params.destinationKey,
+        contentType: params.contentType,
+      });
+      return;
+    } catch (err) {
+      if (err instanceof StorageKeyViolationError) {
+        throw err;
+      }
+      // Fall back to direct upload if S3 CopyObject fails transiently or is unsupported.
+    }
+  }
+  await storage.putPrivateObject({
+    key: params.destinationKey,
+    body: params.body,
+    contentType: params.contentType,
+  });
+}
+
 export async function completeTemplateVersionUpload(
   actor: TemplateActorContext,
   templateId: string,
@@ -1418,6 +1450,72 @@ export async function completeTemplateVersionUpload(
   const promotedKeys: string[] = [];
   let createdVersionId: string;
   try {
+    const preflightLatestVersion = await prisma.templateVersion.findFirst({
+      where: { templateId, organisationId: actor.organisationId },
+      orderBy: { versionNumber: 'desc' },
+      select: { versionNumber: true },
+    });
+    const nextVersionNumber = (preflightLatestVersion?.versionNumber ?? 0) + 1;
+
+    const finalMasterKey = buildTemplateMasterObjectKey({
+      envPrefix: storage.envPrefix,
+      organisationId: actor.organisationId,
+      templateId,
+      versionNumber: nextVersionNumber,
+      extension: masterExt,
+    });
+    assertKeyMatchesTemplateMasterScope(finalMasterKey, {
+      envPrefix: storage.envPrefix,
+      organisationId: actor.organisationId,
+      templateId,
+      versionNumber: nextVersionNumber,
+    });
+    const existingMasterHead = await storage.headObject(finalMasterKey);
+    if (existingMasterHead.exists) {
+      throw new TemplateConflictError(
+        'Target template version storage object already exists.',
+        'VERSION_STORAGE_KEY_COLLISION'
+      );
+    }
+    await promoteVerifiedCreativeObject(storage, {
+      sourceKey: masterIntent.storageKey,
+      destinationKey: finalMasterKey,
+      body: masterBytes,
+      contentType: masterIntent.expectedMimeType,
+    });
+    promotedKeys.push(finalMasterKey);
+
+    let finalPreviewKey: string | null = null;
+    if (verifiedPreview) {
+      finalPreviewKey = buildTemplatePreviewObjectKey({
+        envPrefix: storage.envPrefix,
+        organisationId: actor.organisationId,
+        templateId,
+        versionNumber: nextVersionNumber,
+        extension: previewExtensionFromMime(verifiedPreview.mimeType),
+      });
+      assertKeyMatchesTemplatePreviewScope(finalPreviewKey, {
+        envPrefix: storage.envPrefix,
+        organisationId: actor.organisationId,
+        templateId,
+        versionNumber: nextVersionNumber,
+      });
+      const existingPreviewHead = await storage.headObject(finalPreviewKey);
+      if (existingPreviewHead.exists) {
+        throw new TemplateConflictError(
+          'Target template preview storage object already exists.',
+          'VERSION_STORAGE_KEY_COLLISION'
+        );
+      }
+      await promoteVerifiedCreativeObject(storage, {
+        sourceKey: verifiedPreview.storageKey,
+        destinationKey: finalPreviewKey,
+        body: verifiedPreview.bytes,
+        contentType: verifiedPreview.mimeType,
+      });
+      promotedKeys.push(finalPreviewKey);
+    }
+
     createdVersionId = await prisma.$transaction(async (tx) => {
       const lockedTemplates = await tx.$queryRaw<
         Array<{ id: string; is_active: boolean; archived_at: Date | null }>
@@ -1435,6 +1533,18 @@ export async function completeTemplateVersionUpload(
         throw new TemplateConflictError(
           'Archived templates cannot register new versions. Restore the template first.',
           'TEMPLATE_ARCHIVED'
+        );
+      }
+
+      const latestVersion = await tx.templateVersion.findFirst({
+        where: { templateId, organisationId: actor.organisationId },
+        orderBy: { versionNumber: 'desc' },
+        select: { versionNumber: true },
+      });
+      if ((latestVersion?.versionNumber ?? 0) + 1 !== nextVersionNumber) {
+        throw new TemplateConflictError(
+          'Another version was registered concurrently. Please retry.',
+          'VERSION_CONFLICT'
         );
       }
 
@@ -1478,70 +1588,6 @@ export async function completeTemplateVersionUpload(
             'UPLOAD_INTENT_NOT_REUSABLE'
           );
         }
-      }
-
-      const latestVersion = await tx.templateVersion.findFirst({
-        where: { templateId, organisationId: actor.organisationId },
-        orderBy: { versionNumber: 'desc' },
-        select: { versionNumber: true },
-      });
-      const nextVersionNumber = (latestVersion?.versionNumber ?? 0) + 1;
-
-      const finalMasterKey = buildTemplateMasterObjectKey({
-        envPrefix: storage.envPrefix,
-        organisationId: actor.organisationId,
-        templateId,
-        versionNumber: nextVersionNumber,
-        extension: masterExt,
-      });
-      assertKeyMatchesTemplateMasterScope(finalMasterKey, {
-        envPrefix: storage.envPrefix,
-        organisationId: actor.organisationId,
-        templateId,
-        versionNumber: nextVersionNumber,
-      });
-      const existingMasterHead = await storage.headObject(finalMasterKey);
-      if (existingMasterHead.exists) {
-        throw new TemplateConflictError(
-          'Target template version storage object already exists.',
-          'VERSION_STORAGE_KEY_COLLISION'
-        );
-      }
-      await storage.putPrivateObject({
-        key: finalMasterKey,
-        body: masterBytes,
-        contentType: masterIntent.expectedMimeType,
-      });
-      promotedKeys.push(finalMasterKey);
-
-      let finalPreviewKey: string | null = null;
-      if (verifiedPreview) {
-        finalPreviewKey = buildTemplatePreviewObjectKey({
-          envPrefix: storage.envPrefix,
-          organisationId: actor.organisationId,
-          templateId,
-          versionNumber: nextVersionNumber,
-          extension: previewExtensionFromMime(verifiedPreview.mimeType),
-        });
-        assertKeyMatchesTemplatePreviewScope(finalPreviewKey, {
-          envPrefix: storage.envPrefix,
-          organisationId: actor.organisationId,
-          templateId,
-          versionNumber: nextVersionNumber,
-        });
-        const existingPreviewHead = await storage.headObject(finalPreviewKey);
-        if (existingPreviewHead.exists) {
-          throw new TemplateConflictError(
-            'Target template preview storage object already exists.',
-            'VERSION_STORAGE_KEY_COLLISION'
-          );
-        }
-        await storage.putPrivateObject({
-          key: finalPreviewKey,
-          body: verifiedPreview.bytes,
-          contentType: verifiedPreview.mimeType,
-        });
-        promotedKeys.push(finalPreviewKey);
       }
 
       const version = await tx.templateVersion.create({

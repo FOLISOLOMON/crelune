@@ -318,7 +318,20 @@ describe('CRELUNE Mobile — Auth Navigation Gate, Login, Offline & Native Tab S
         },
       ],
       unreadNotificationsCount: 2,
-      recentNotifications: [],
+      recentNotifications: [
+        {
+          id: 'notif_home_01',
+          memberId: 'mem_01',
+          birthdayReminderId: null,
+          type: 'BIRTHDAY_REMINDER',
+          title: 'Kofi Mensah birthday in 2 days',
+          body: 'Prepare birthday flyer artwork.',
+          href: '/members/mem_01',
+          isRead: false,
+          readAt: null,
+          createdAt: '2026-11-24T04:00:00.000Z',
+        },
+      ],
       activeDesignJobsCount: 4,
       awaitingReviewCount: 1,
       recentDesignJobs: [],
@@ -330,7 +343,7 @@ describe('CRELUNE Mobile — Auth Navigation Gate, Login, Offline & Native Tab S
       .mockRejectedValueOnce(new Error('Temporary outage'))
       .mockResolvedValueOnce(snapshot);
 
-    const { findByTestId, findByText } = await renderWithProviders(
+    const { findByTestId, findByText, queryByText } = await renderWithProviders(
       <HomeScreen />,
       manager
     );
@@ -340,31 +353,60 @@ describe('CRELUNE Mobile — Auth Navigation Gate, Login, Offline & Native Tab S
 
     expect(await findByText('42')).toBeTruthy();
     expect(await findByText('Kofi Mensah')).toBeTruthy();
+    expect(await findByText(/26 Nov/)).toBeTruthy();
+    expect(queryByText(/2026-11-26/)).toBeNull();
     expect(await findByText('2 unread notifications')).toBeTruthy();
+    expect(await findByText('Kofi Mensah birthday in 2 days')).toBeTruthy();
+    expect(queryByText(/18ms/)).toBeNull();
     spy.mockRestore();
   });
 
-  it('renders honest Milestone 7 roadmap notice on Calendar and executes Sign Out on More tab', async () => {
+  it('renders live Events & Programmes section on Calendar and executes Sign Out on More tab', async () => {
     const creds = makeCredentials();
     const logoutFetch = jest.fn(async () => ({
       ok: true,
       status: 200,
       json: async () => ({ success: true, revokedSessions: 1 }),
     }));
+    const eventsSpy = jest
+      .spyOn(mobileApiClient, 'fetchEvents')
+      .mockResolvedValue({
+        todayIso: '2026-11-24',
+        events: [],
+        pagination: {
+          page: 1,
+          limit: 5,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+        counts: {
+          upcomingCount: 0,
+          inProgressCount: 0,
+          completedCount: 0,
+          pastCount: 0,
+          archivedCount: 0,
+        },
+      });
     const manager = makeManager(creds, logoutFetch);
     await manager.hydrate();
 
     const calView = await renderWithProviders(<CalendarTabScreen />, manager);
-    expect(calView.getByText(/Stage 6\.4 & Milestone 7/i)).toBeTruthy();
+    expect(await calView.findByTestId('calendar-events-section')).toBeTruthy();
+    expect(calView.getByTestId('calendar-open-events-link')).toBeTruthy();
 
     const moreView = await renderWithProviders(<MoreTabScreen />, manager);
     expect(moreView.getByText('Foli Solomon')).toBeTruthy();
+    expect(moreView.getByTestId('more-row-events')).toBeTruthy();
     expect(moreView.getByText('Events & Programmes')).toBeTruthy();
     expect(moreView.getByText('Asset Library')).toBeTruthy();
 
     await fireEvent.press(moreView.getByTestId('more-sign-out-button'));
+    await fireEvent.press(await moreView.findByTestId('more-sign-out-confirm'));
     await waitFor(() => {
       expect(manager.getSnapshot().status).toBe('unauthenticated');
     });
+    eventsSpy.mockRestore();
   });
 });

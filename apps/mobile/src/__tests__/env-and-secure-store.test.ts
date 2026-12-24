@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import {
   CREDENTIALS_STORAGE_KEY,
@@ -9,6 +10,7 @@ import {
 import {
   MobileConfigError,
   getDefaultDevApiBaseUrl,
+  resolveMobileApiBaseUrl,
   validateApiBaseUrl,
 } from '@/config/env';
 import { colors, touchTarget } from '@/theme/tokens';
@@ -68,7 +70,8 @@ describe('CRELUNE Mobile — Theme Tokens, Transport Security & SecureStore', ()
     expect(colors.lavender.DEFAULT).toBe('#A99AD1');
     expect(colors.background).toBe('#F8F7FA');
     expect(colors.surface.DEFAULT).toBe('#FFFFFF');
-    expect(colors.text.primary).toBe('#24212B');
+    // Product Owner-approved Obsidian Ink refinement for mobile headings and icons
+    expect(colors.text.primary).toBe('#18171F');
     expect(colors.text.secondary).toBe('#77727F');
     expect(colors.border.DEFAULT).toBe('#E8E5ED');
     expect(touchTarget.min).toBeGreaterThanOrEqual(48);
@@ -147,5 +150,52 @@ describe('CRELUNE Mobile — Theme Tokens, Transport Security & SecureStore', ()
     await expect(
       storage.saveCredentials(makeSampleCredentials())
     ).rejects.toBeInstanceOf(SecureStoragePersistenceError);
+  });
+
+  it('ignores non-string extra.apiBaseUrl values like {} and resolves dev LAN or emulator defaults cleanly', () => {
+    const mutableConstants = Constants as unknown as {
+      expoConfig?: Record<string, unknown>;
+    };
+    const originalExpoConfig = mutableConstants.expoConfig;
+    const originalEnvUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
+
+    try {
+      delete process.env.EXPO_PUBLIC_API_BASE_URL;
+      mutableConstants.expoConfig = {
+        version: '0.1.0',
+        extra: {
+          appVariant: 'development',
+          apiBaseUrl: {},
+        },
+      };
+
+      expect(
+        resolveMobileApiBaseUrl({ isDev: true, platformOs: 'android' })
+      ).toBe('http://10.0.2.2:3000');
+
+      mutableConstants.expoConfig = {
+        version: '0.1.0',
+        hostUri: '192.168.0.89:8081',
+        extra: {
+          appVariant: 'development',
+          apiBaseUrl: {},
+        },
+      };
+
+      expect(
+        resolveMobileApiBaseUrl({ isDev: true, platformOs: 'android' })
+      ).toBe('http://192.168.0.89:3000');
+
+      expect(() =>
+        resolveMobileApiBaseUrl({ isDev: false, platformOs: 'android' })
+      ).toThrow(MobileConfigError);
+    } finally {
+      mutableConstants.expoConfig = originalExpoConfig;
+      if (originalEnvUrl !== undefined) {
+        process.env.EXPO_PUBLIC_API_BASE_URL = originalEnvUrl;
+      } else {
+        delete process.env.EXPO_PUBLIC_API_BASE_URL;
+      }
+    }
   });
 });

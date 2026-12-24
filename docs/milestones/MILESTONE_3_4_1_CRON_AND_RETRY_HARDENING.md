@@ -73,3 +73,4 @@ Covered in [`apps/web/src/test/birthday-engine.pg.integration.test.ts`](file:///
 
 - **Neon `development` (`br-nameless-silence-bexjp44k` / `neondb`):** Post-suite counts confirmed clean baseline (`organisations: 1`, `users: 1`, `userPreferences: 1`, `members: 0`, `birthdayPreparations: 0`, `birthdayReminders: 0`, `notifications: 0`, `auditLogs: 0`, `pendingStorageCleanups: 0`); `crelune-dev-member-photos` bucket empty (`folders: []`, `objects: []`).
 - **Neon `production` (`br-withered-moon-be8coj8h`):** Untouched (`written_data_bytes: 0`, buckets `[]`).
+

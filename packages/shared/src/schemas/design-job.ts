@@ -14,6 +14,7 @@ import {
 import { parseCivilDateIso } from '../domain/birthday-date.js';
 import { memberIdParamSchema } from './member.js';
 import type { DesignJobTemplateBindingSummary } from './creative-agent.js';
+import type { LinkedEventSummary } from './event.js';
 
 export const DESIGN_JOB_TITLE_MAX_LENGTH = 160;
 export const DESIGN_JOB_TEXT_MAX_LENGTH = 4000;
@@ -99,6 +100,7 @@ export const createDesignJobSchema = z
     priority: z.enum(DESIGN_PRIORITIES).default('NORMAL'),
     initialStatus: z.enum(['DRAFT', 'PENDING']).default('DRAFT'),
     memberId: optionalMemberIdSchema,
+    eventId: optionalMemberIdSchema,
     birthdayTargetYear: optionalBirthdayTargetYearSchema,
     requiredText: preprocessOptionalTrimmedString(
       DESIGN_JOB_TEXT_MAX_LENGTH,
@@ -181,6 +183,7 @@ export const updateDesignJobSchema = z
     category: z.enum(DESIGN_CATEGORIES).optional(),
     priority: z.enum(DESIGN_PRIORITIES).optional(),
     memberId: optionalMemberIdSchema,
+    eventId: optionalMemberIdSchema,
     birthdayTargetYear: optionalBirthdayTargetYearSchema,
     requiredText: preprocessOptionalTrimmedString(
       DESIGN_JOB_TEXT_MAX_LENGTH,
@@ -299,6 +302,7 @@ export const designJobListQuerySchema = z
     category: z.enum(['ALL', ...DESIGN_CATEGORIES]).default('ALL'),
     priority: z.enum(['ALL', ...DESIGN_PRIORITIES]).default('ALL'),
     memberId: optionalMemberIdSchema,
+    eventId: optionalMemberIdSchema,
     page: z.preprocess(
       (val) => (val === '' || val === undefined || val === null ? 1 : Number(val)),
       z.number().int().min(1)
@@ -332,6 +336,8 @@ export interface DesignJobSummary {
   priority: DesignPriority;
   memberId: string | null;
   member: LinkedMemberSummary | null;
+  eventId?: string | null;
+  event?: LinkedEventSummary | null;
   birthdayTargetYear: number | null;
   templateId?: string | null;
   templateVersionId?: string | null;

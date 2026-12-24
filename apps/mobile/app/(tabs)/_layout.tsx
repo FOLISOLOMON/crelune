@@ -1,3 +1,6 @@
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { Tabs } from 'expo-router';
 import {
   Calendar,
@@ -7,29 +10,86 @@ import {
   Users,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '@/theme/tokens';
+import type { DashboardSnapshotResponse } from '@crelune/shared';
+import { queryKeys } from '@/api/query-keys';
+import { colors, fontFamily, radii, shadows } from '@/theme/tokens';
+
+function useCachedUnreadCount(): number {
+  const queryClient = useQueryClient();
+  const resolveUnread = useCallback((): number => {
+    const notifData = queryClient.getQueryData<{ unreadCount?: number }>(
+      queryKeys.notifications.list({ unreadOnly: true, page: 1, limit: 1 })
+    );
+    if (typeof notifData?.unreadCount === 'number') {
+      return notifData.unreadCount;
+    }
+    const dashData = queryClient.getQueryData<DashboardSnapshotResponse>(
+      queryKeys.dashboard
+    );
+    if (typeof dashData?.unreadNotificationsCount === 'number') {
+      return dashData.unreadNotificationsCount;
+    }
+    return 0;
+  }, [queryClient]);
+
+  const [count, setCount] = useState<number>(resolveUnread);
+
+  useEffect(() => {
+    setCount(resolveUnread());
+    const unsubscribe = queryClient.getQueryCache().subscribe(() => {
+      const next = resolveUnread();
+      setCount((prev) => (prev === next ? prev : next));
+    });
+    return unsubscribe;
+  }, [queryClient, resolveUnread]);
+
+  return count;
+}
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const bottomPadding = Math.max(insets.bottom, 8);
+  const bottomOffset = Math.max(insets.bottom, 12);
+  const unreadCount = useCachedUnreadCount();
+  const badgeLabel =
+    unreadCount > 0
+      ? unreadCount > 99
+        ? '99+'
+        : unreadCount
+      : undefined;
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary.DEFAULT,
-        tabBarInactiveTintColor: colors.text.secondary,
+        tabBarInactiveTintColor: '#8A8896',
         tabBarStyle: {
+          position: 'absolute',
+          left: 16,
+          right: 16,
+          bottom: bottomOffset,
           backgroundColor: colors.surface.DEFAULT,
-          borderTopColor: colors.border.DEFAULT,
-          borderTopWidth: 1,
-          height: 58 + bottomPadding,
+          borderTopWidth: 0,
+          borderRadius: radii.pill,
+          height: 64,
           paddingTop: 6,
-          paddingBottom: bottomPadding,
+          paddingBottom: 6,
+          paddingHorizontal: 8,
+          ...shadows.floating,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
+          fontFamily: fontFamily.medium,
+          fontSize: 10.5,
+          lineHeight: 13,
+        },
+        tabBarBadgeStyle: {
+          backgroundColor: colors.primary.DEFAULT,
+          color: colors.text.inverted,
+          fontFamily: fontFamily.semiBold,
+          fontSize: 10,
+          minWidth: 18,
+          height: 18,
+          lineHeight: 14,
         },
         sceneStyle: {
           backgroundColor: colors.background,
@@ -41,7 +101,15 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           tabBarAccessibilityLabel: 'Home tab',
-          tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <View style={[styles.iconPill, focused && styles.iconPillActive]}>
+              <Home
+                size={20}
+                color={color}
+                strokeWidth={focused ? 2.1 : 1.65}
+              />
+            </View>
+          ),
         }}
       />
       <Tabs.Screen
@@ -49,8 +117,14 @@ export default function TabsLayout() {
         options={{
           title: 'Calendar',
           tabBarAccessibilityLabel: 'Calendar tab',
-          tabBarIcon: ({ color, size }) => (
-            <Calendar size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <View style={[styles.iconPill, focused && styles.iconPillActive]}>
+              <Calendar
+                size={20}
+                color={color}
+                strokeWidth={focused ? 2.1 : 1.65}
+              />
+            </View>
           ),
         }}
       />
@@ -59,8 +133,14 @@ export default function TabsLayout() {
         options={{
           title: 'Designs',
           tabBarAccessibilityLabel: 'Designs tab',
-          tabBarIcon: ({ color, size }) => (
-            <Palette size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <View style={[styles.iconPill, focused && styles.iconPillActive]}>
+              <Palette
+                size={20}
+                color={color}
+                strokeWidth={focused ? 2.1 : 1.65}
+              />
+            </View>
           ),
         }}
       />
@@ -69,19 +149,50 @@ export default function TabsLayout() {
         options={{
           title: 'Members',
           tabBarAccessibilityLabel: 'Members tab',
-          tabBarIcon: ({ color, size }) => <Users size={size} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <View style={[styles.iconPill, focused && styles.iconPillActive]}>
+              <Users
+                size={20}
+                color={color}
+                strokeWidth={focused ? 2.1 : 1.65}
+              />
+            </View>
+          ),
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
           title: 'More',
-          tabBarAccessibilityLabel: 'More tab',
-          tabBarIcon: ({ color, size }) => (
-            <LayoutGrid size={size} color={color} />
+          tabBarAccessibilityLabel:
+            unreadCount > 0
+              ? `More tab, ${unreadCount} unread notifications`
+              : 'More tab',
+          tabBarBadge: badgeLabel,
+          tabBarIcon: ({ color, focused }) => (
+            <View style={[styles.iconPill, focused && styles.iconPillActive]}>
+              <LayoutGrid
+                size={20}
+                color={color}
+                strokeWidth={focused ? 2.1 : 1.65}
+              />
+            </View>
           ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  iconPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconPillActive: {
+    backgroundColor: colors.primary.light,
+  },
+});

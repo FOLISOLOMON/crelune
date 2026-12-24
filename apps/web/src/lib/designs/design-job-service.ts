@@ -29,6 +29,8 @@ import {
   type DesignJobSummary,
   type DesignJobTemplateBindingSummary,
   type DesignPriority,
+  type EventCategory,
+  type EventStatus,
   type MemberPaginationMeta,
   type TemplateFileFormat,
   type TemplateInspectionStatus,
@@ -104,6 +106,7 @@ const DESIGN_JOB_SUMMARY_SELECT = {
   status: true,
   priority: true,
   memberId: true,
+  eventId: true,
   birthdayTargetYear: true,
   templateId: true,
   templateVersionId: true,
@@ -124,6 +127,19 @@ const DESIGN_JOB_SUMMARY_SELECT = {
       photoStorageKey: true,
       photoUpdatedAt: true,
       archivedAt: true,
+    },
+  },
+  event: {
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      status: true,
+      startDate: true,
+      endDate: true,
+      startTime: true,
+      location: true,
+      isActive: true,
     },
   },
 } satisfies Prisma.DesignJobSelect;
@@ -202,6 +218,22 @@ export function mapDesignJobSummary(row: DesignJobSummaryRow): DesignJobSummary 
             ? row.member.photoUpdatedAt.toISOString()
             : null,
           isActive: isMemberActive(row.member),
+        }
+      : null,
+    eventId: row.eventId ?? null,
+    event: row.event
+      ? {
+          id: row.event.id,
+          title: row.event.title,
+          category: row.event.category as EventCategory,
+          status: row.event.status as EventStatus,
+          startDate: formatCivilDateIso(utcDateOnlyToCivilDate(row.event.startDate)),
+          endDate: row.event.endDate
+            ? formatCivilDateIso(utcDateOnlyToCivilDate(row.event.endDate))
+            : null,
+          startTime: row.event.startTime ?? null,
+          location: row.event.location ?? null,
+          isActive: row.event.isActive,
         }
       : null,
     birthdayTargetYear: row.birthdayTargetYear ?? null,
@@ -304,6 +336,9 @@ export async function listDesignJobs(
   if (query.memberId) {
     where.memberId = query.memberId;
   }
+  if (query.eventId) {
+    where.eventId = query.eventId;
+  }
   if (query.q) {
     const normalized = normalizeMemberName(query.q);
     where.AND = [
@@ -312,6 +347,7 @@ export async function listDesignJobs(
           { title: { contains: query.q, mode: 'insensitive' } },
           { targetPlatform: { contains: query.q, mode: 'insensitive' } },
           { member: { normalizedName: { contains: normalized } } },
+          { event: { title: { contains: query.q, mode: 'insensitive' } } },
         ],
       },
     ];
@@ -795,10 +831,33 @@ export async function createDesignJob(
       await assertNoBirthdayJobOrPrepConflict(tx, tuple);
     }
 
+    let linkedEventId: string | null = null;
+    if (input.eventId) {
+      const linkedEvent = await tx.event.findFirst({
+        where: {
+          id: input.eventId,
+          organisationId: actor.organisationId,
+        },
+        select: { id: true, isActive: true, archivedAt: true },
+      });
+      if (!linkedEvent) {
+        throw new DesignJobValidationError(
+          'Linked event was not found in your workspace.'
+        );
+      }
+      if (!linkedEvent.isActive || linkedEvent.archivedAt !== null) {
+        throw new DesignJobValidationError(
+          'Restore archived event before creating a new design job for it.'
+        );
+      }
+      linkedEventId = linkedEvent.id;
+    }
+
     const created = await tx.designJob.create({
       data: {
         organisationId: actor.organisationId,
         memberId: linkedMember?.id ?? null,
+        eventId: linkedEventId,
         birthdayTargetYear: isBirthdayJob ? targetYear : null,
         title: input.title,
         category: input.category,
@@ -881,6 +940,7 @@ export async function updateDesignJob(
         category: true,
         status: true,
         memberId: true,
+        eventId: true,
         birthdayTargetYear: true,
         templateId: true,
         templateVersionId: true,
@@ -1056,6 +1116,32 @@ export async function updateDesignJob(
       updateData.memberId = input.memberId;
       changedFields.push('memberId');
     }
+    if (input.eventId !== undefined) {
+      if (input.eventId !== null) {
+        const linkedEvent = await tx.event.findFirst({
+          where: {
+            id: input.eventId,
+            organisationId: actor.organisationId,
+          },
+          select: { id: true, isActive: true, archivedAt: true },
+        });
+        if (!linkedEvent) {
+          throw new DesignJobValidationError(
+            'Linked event was not found in your workspace.'
+          );
+        }
+        if (
+          (!linkedEvent.isActive || linkedEvent.archivedAt !== null) &&
+          input.eventId !== existing.eventId
+        ) {
+          throw new DesignJobValidationError(
+            'Restore archived event before linking it to this design job.'
+          );
+        }
+      }
+      updateData.eventId = input.eventId;
+      changedFields.push('eventId');
+    }
     if (nextTargetYear !== existing.birthdayTargetYear) {
       updateData.birthdayTargetYear = nextTargetYear;
       changedFields.push('birthdayTargetYear');
@@ -1157,6 +1243,7 @@ export async function transitionDesignJobStatus(
         category: true,
         status: true,
         memberId: true,
+        eventId: true,
         birthdayTargetYear: true,
         approvedAt: true,
         exportedAt: true,

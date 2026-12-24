@@ -1,200 +1,323 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { type Href, useRouter } from 'expo-router';
 import {
   Bell,
+  BellRing,
+  Cake,
   CalendarClock,
   FolderArchive,
-  ShieldCheck,
+  Info,
+  LayoutTemplate,
   Smartphone,
-  User,
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { queryKeys } from '@/api/query-keys';
+import { mobileApiClient } from '@/auth/runtime';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ListRow } from '@/components/ui/ListRow';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { RoadmapNoticeCard } from '@/components/ui/RoadmapNoticeCard';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { StatusChip } from '@/components/ui/StatusChip';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
-import { getAppVariant, resolveMobileApiBaseUrl } from '@/config/env';
+import { getOwnerInitials } from '@/features/more/notification-formatters';
+import { useSafeTopEdges } from '@/hooks/useSafeTopEdges';
 import { useAuth } from '@/providers/AuthProvider';
 import { useNetworkStatus } from '@/providers/NetworkProvider';
-import { colors, radii, spacing, typography } from '@/theme/tokens';
-
-const ROADMAP_MODULES = [
-  {
-    key: 'push',
-    stage: 'Stage 6.6',
-    title: 'Notifications Inbox & Push Settings',
-    description:
-      'Expo push alerts for birthday reminders, Android notification channels, and validated deep links.',
-    icon: Bell,
-  },
-  {
-    key: 'events',
-    stage: 'Milestone 7',
-    title: 'Events & Programmes',
-    description:
-      'Church service schedules, programme deliverable checklists, and linked event design jobs.',
-    icon: CalendarClock,
-  },
-  {
-    key: 'assets',
-    stage: 'Milestone 8',
-    title: 'Asset Library',
-    description:
-      'Categorized logos, backgrounds, textures, and finished creative artwork vault.',
-    icon: FolderArchive,
-  },
-] as const;
+import { colors, fontFamily, radii, spacing, typography } from '@/theme/tokens';
 
 export default function MoreTabScreen() {
-  const { user, device, logout } = useAuth();
+  const router = useRouter();
+  const topEdges = useSafeTopEdges();
+  const { user, device, isAuthenticated, logout } = useAuth();
   const { isOnline } = useNetworkStatus();
+  const [signOutDialogVisible, setSignOutDialogVisible] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const variant = getAppVariant();
-  let apiTarget = 'Configured';
-  try {
-    apiTarget = resolveMobileApiBaseUrl();
-  } catch {
-    apiTarget = 'Not configured';
-  }
+  const unreadQuery = useQuery({
+    queryKey: queryKeys.notifications.list({ unreadOnly: true, page: 1, limit: 1 }),
+    queryFn: () =>
+      mobileApiClient.fetchNotifications({ unreadOnly: true, page: 1, limit: 1 }),
+    enabled: isAuthenticated,
+  });
 
-  const handleSignOut = async () => {
+  const unreadCount = unreadQuery.data?.unreadCount;
+  const hasUnread = typeof unreadCount === 'number' && unreadCount > 0;
+  const fullName = user ? `${user.firstName} ${user.lastName}` : '—';
+  const initials = getOwnerInitials(user);
+
+  const handleConfirmSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
     try {
       await logout();
+      setSignOutDialogVisible(false);
     } finally {
       setSigningOut(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={topEdges}>
       <ScrollView
+        testID="more-scroll-view"
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={unreadQuery.isRefetching}
+            onRefresh={() => {
+              void unreadQuery.refetch();
+            }}
+            tintColor={colors.primary.DEFAULT}
+            colors={[colors.primary.DEFAULT]}
+          />
+        }
       >
         <View style={styles.header}>
-          <Text style={typography.display}>More</Text>
+          <Text accessibilityRole="header" style={typography.display}>
+            More
+          </Text>
           <Text style={typography.secondary}>
-            Account, device session security, and upcoming studio modules
+            Account, notifications, device security, and studio tools
           </Text>
         </View>
 
-        {/* Owner Account Card */}
-        <SurfaceCard style={styles.sectionCard}>
-          <View style={styles.cardHeader}>
-            <User size={18} color={colors.primary.DEFAULT} />
-            <Text style={typography.sectionTitle}>Owner Account</Text>
+        {/* Owner Profile Summary Card */}
+        <SurfaceCard testID="more-profile-card" style={styles.profileCard}>
+          <View style={styles.profileTop}>
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={styles.initialsBadge}
+            >
+              <Text style={styles.initialsText}>{initials}</Text>
+            </View>
+
+            <View style={styles.profileText}>
+              <Text style={typography.sectionTitle}>{fullName}</Text>
+              <Text style={typography.secondary} numberOfLines={1}>
+                {user?.email ?? '—'}
+              </Text>
+            </View>
+
+            <StatusChip
+              testID="more-connection-chip"
+              label={isOnline ? 'Online' : 'Offline'}
+              tone={isOnline ? 'success' : 'warning'}
+            />
           </View>
-          <View style={styles.infoList}>
-            <View style={styles.infoRow}>
-              <Text style={typography.caption}>Name</Text>
-              <Text style={typography.bodyStrong}>
-                {user ? `${user.firstName} ${user.lastName}` : '—'}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={typography.caption}>Email</Text>
-              <Text style={typography.body}>{user?.email ?? '—'}</Text>
-            </View>
-            <View style={styles.infoRow}>
+
+          <View style={styles.profileMetaList}>
+            <View style={styles.profileMetaRow}>
               <Text style={typography.caption}>Workspace</Text>
-              <Text style={typography.body}>
-                {user?.organisationName ?? '—'}
+              <Text style={typography.label}>
+                {user?.organisationName ?? 'CRELUNE Operations'}
               </Text>
             </View>
-            <View style={styles.infoRow}>
+            <View style={styles.profileMetaRow}>
               <Text style={typography.caption}>Timezone</Text>
-              <Text style={typography.body}>
+              <Text style={typography.label}>
                 {user?.timezone ?? 'Africa/Accra'}
               </Text>
             </View>
+            {device?.deviceName ? (
+              <View style={styles.profileMetaRow}>
+                <Text style={typography.caption}>This device</Text>
+                <Text style={typography.secondary} numberOfLines={1}>
+                  {device.deviceName}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </SurfaceCard>
 
-        {/* Active Mobile Device Session Card */}
-        <SurfaceCard style={styles.sectionCard}>
-          <View style={styles.cardHeader}>
-            <Smartphone size={18} color={colors.primary.DEFAULT} />
-            <Text style={typography.sectionTitle}>This Device Session</Text>
-          </View>
-          <View style={styles.infoList}>
-            <View style={styles.infoRow}>
-              <Text style={typography.caption}>Device</Text>
-              <Text style={typography.body}>
-                {device?.deviceName ?? device?.platform ?? 'Registered Device'}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={typography.caption}>Platform</Text>
-              <Text style={typography.body}>{device?.platform ?? '—'}</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={typography.caption}>Connection</Text>
-              <Text
-                style={[
-                  typography.bodyStrong,
-                  {
-                    color: isOnline
-                      ? colors.status.success.text
-                      : colors.status.warning.text,
-                  },
-                ]}
-              >
-                {isOnline ? 'Online' : 'Offline'}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={typography.caption}>Environment</Text>
-              <Text style={typography.caption} numberOfLines={1}>
-                {variant} · {apiTarget}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.securityPill}>
-            <ShieldCheck size={15} color={colors.primary.DEFAULT} />
-            <Text style={styles.securityPillText}>
-              15m access tokens + rotating SecureStore refresh sessions. Revoke
-              this device anytime in CRELUNE Web Settings.
-            </Text>
-          </View>
-        </SurfaceCard>
-
-        {/* Honest Roadmap Modules */}
-        <View style={styles.roadmapHeader}>
-          <Text style={typography.sectionTitle}>Upcoming Roadmap Modules</Text>
-        </View>
-        <View style={styles.roadmapList}>
-          {ROADMAP_MODULES.map((mod) => {
-            const Icon = mod.icon;
-            return (
-              <SurfaceCard key={mod.key} style={styles.roadmapCard}>
-                <View style={styles.roadmapTop}>
-                  <View style={styles.roadmapIcon}>
-                    <Icon size={16} color={colors.primary.DEFAULT} />
-                  </View>
-                  <View style={styles.roadmapText}>
-                    <Text style={styles.stageLabel}>{mod.stage}</Text>
-                    <Text style={typography.cardTitle}>{mod.title}</Text>
-                  </View>
+        {/* Operations & Inbox */}
+        <View style={styles.sectionBlock}>
+          <SectionHeader title="Operations & Inbox" />
+          <SurfaceCard padded={false} style={styles.menuCard}>
+            <ListRow
+              testID="more-row-notifications"
+              title="Notifications Inbox"
+              subtitle={
+                hasUnread
+                  ? `${unreadCount} unread reminder${unreadCount === 1 ? '' : 's'} & updates`
+                  : 'Birthday reminders and system alerts'
+              }
+              leading={
+                <View style={styles.rowIconWrap}>
+                  <Bell size={18} strokeWidth={1.75} color={colors.text.primary} />
                 </View>
-                <Text style={typography.secondary}>{mod.description}</Text>
-              </SurfaceCard>
-            );
-          })}
+              }
+              trailing={
+                hasUnread ? (
+                  <View
+                    testID="more-unread-badge"
+                    accessibilityLabel={`${unreadCount} unread notifications`}
+                    style={styles.unreadPill}
+                  >
+                    <Text style={styles.unreadPillText}>
+                      {unreadCount > 99 ? '99+' : String(unreadCount)}
+                    </Text>
+                  </View>
+                ) : null
+              }
+              showChevron
+              accessibilityHint="Opens your in-app notifications inbox"
+              onPress={() => router.push('/notifications' as Href)}
+            />
+
+            <ListRow
+              testID="more-row-events"
+              title="Events & Programmes"
+              subtitle="Church calendar, deliverables & linked designs"
+              leading={
+                <View style={styles.rowIconWrap}>
+                  <CalendarClock
+                    size={18}
+                    strokeWidth={1.75}
+                    color={colors.text.primary}
+                  />
+                </View>
+              }
+              showChevron
+              showDivider
+              accessibilityHint="Opens church events, programmes, and material checklists"
+              onPress={() => router.push('/events' as Href)}
+            />
+
+            <ListRow
+              testID="more-row-templates"
+              title="Templates Reference"
+              subtitle="Read-only catalog of registered Affinity & PSD masters"
+              leading={
+                <View style={styles.rowIconWrap}>
+                  <LayoutTemplate
+                    size={18}
+                    strokeWidth={1.75}
+                    color={colors.text.primary}
+                  />
+                </View>
+              }
+              showChevron
+              showDivider
+              accessibilityHint="Opens your read-only templates catalog"
+              onPress={() => router.push('/templates' as Href)}
+            />
+          </SurfaceCard>
         </View>
 
-        {/* Sign Out */}
+        {/* Preferences & Security */}
+        <View style={styles.sectionBlock}>
+          <SectionHeader title="Preferences & Security" />
+          <SurfaceCard padded={false} style={styles.menuCard}>
+            <ListRow
+              testID="more-row-birthday-settings"
+              title="Birthday & Reminder Settings"
+              subtitle="Lead days, timezone, and leap-day policy"
+              leading={
+                <View style={styles.rowIconWrap}>
+                  <Cake size={18} strokeWidth={1.75} color={colors.text.primary} />
+                </View>
+              }
+              showChevron
+              accessibilityHint="Opens birthday and reminder settings"
+              onPress={() => router.push('/settings/birthdays' as Href)}
+            />
+
+            <ListRow
+              testID="more-row-notification-settings"
+              title="Notification Preferences"
+              subtitle="Push preference toggles and delivery readiness"
+              leading={
+                <View style={styles.rowIconWrap}>
+                  <BellRing size={18} strokeWidth={1.75} color={colors.text.primary} />
+                </View>
+              }
+              showChevron
+              showDivider
+              accessibilityHint="Opens notification preference settings"
+              onPress={() => router.push('/settings/notifications' as Href)}
+            />
+
+            <ListRow
+              testID="more-row-devices"
+              title="Connected Devices & Agent"
+              subtitle="Manage signed-in mobile devices and Windows agent status"
+              leading={
+                <View style={styles.rowIconWrap}>
+                  <Smartphone
+                    size={18}
+                    strokeWidth={1.75}
+                    color={colors.text.primary}
+                  />
+                </View>
+              }
+              showChevron
+              showDivider
+              accessibilityHint="Opens connected devices and creative agent status"
+              onPress={() => router.push('/settings/devices' as Href)}
+            />
+
+            <ListRow
+              testID="more-row-about"
+              title="About & Help"
+              subtitle="Build details, security posture, and studio guidance"
+              leading={
+                <View style={styles.rowIconWrap}>
+                  <Info size={18} strokeWidth={1.75} color={colors.text.primary} />
+                </View>
+              }
+              showChevron
+              showDivider
+              accessibilityHint="Opens app information and help guidance"
+              onPress={() => router.push('/settings/about' as Href)}
+            />
+          </SurfaceCard>
+        </View>
+
+        {/* Honest Upcoming Roadmap */}
+        <View style={styles.sectionBlock}>
+          <SectionHeader title="Upcoming Roadmap" meta="Next planned milestone" />
+          <View style={styles.roadmapList}>
+            <RoadmapNoticeCard
+              testID="more-roadmap-assets"
+              milestoneLabel="Milestone 8"
+              title="Asset Library"
+              description="Categorized logos, backgrounds, textures, and finished creative artwork vault will arrive in Milestone 8."
+              icon={<FolderArchive size={18} color={colors.text.secondary} />}
+            />
+          </View>
+        </View>
+
+        {/* Secure Sign Out */}
         <PrimaryButton
           testID="more-sign-out-button"
           label="Sign Out of This Device"
-          variant="danger"
+          variant="dangerOutline"
           isLoading={signingOut}
           disabled={signingOut}
-          onPress={() => {
-            void handleSignOut();
-          }}
+          accessibilityHint="Asks for confirmation before signing out and clearing local credentials"
+          onPress={() => setSignOutDialogVisible(true)}
         />
       </ScrollView>
+
+      <ConfirmDialog
+        testID="more-sign-out"
+        visible={signOutDialogVisible}
+        title="Sign out of CRELUNE?"
+        message="This will end your session on this device and clear locally cached studio data and credentials from secure storage. You can sign back in anytime."
+        confirmLabel="Sign Out"
+        cancelLabel="Cancel"
+        confirmVariant="danger"
+        isLoading={signingOut}
+        onCancel={() => setSignOutDialogVisible(false)}
+        onConfirm={() => {
+          void handleConfirmSignOut();
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -205,72 +328,85 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    paddingBottom: spacing['3xl'],
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+    gap: spacing.lg + 2,
+    paddingBottom: 112,
   },
   header: {
     gap: spacing.xs,
   },
-  sectionCard: {
+  profileCard: {
     gap: spacing.md,
+    borderRadius: radii.xl - 4,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  infoList: {
-    gap: spacing.sm,
-  },
-  infoRow: {
-    gap: 2,
-  },
-  securityPill: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    backgroundColor: colors.primary.light,
-    borderRadius: radii.md,
-    padding: spacing.md,
-  },
-  securityPillText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.primary.active,
-  },
-  roadmapHeader: {
-    marginTop: spacing.xs,
-  },
-  roadmapList: {
-    gap: spacing.md,
-  },
-  roadmapCard: {
-    gap: spacing.sm,
-  },
-  roadmapTop: {
+  profileTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
-  roadmapIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.md,
-    backgroundColor: colors.primary.light,
+  initialsBadge: {
+    width: 52,
+    height: 52,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primary.DEFAULT,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  roadmapText: {
-    flex: 1,
-    gap: 1,
-  },
-  stageLabel: {
-    fontSize: 11,
-    fontWeight: '700',
+  initialsText: {
+    fontFamily: fontFamily.semiBold,
+    fontSize: 18,
+    color: colors.text.inverted,
     letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: colors.primary.DEFAULT,
+  },
+  profileText: {
+    flex: 1,
+    gap: 2,
+  },
+  profileMetaList: {
+    gap: spacing.xs,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F0F5',
+  },
+  profileMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  sectionBlock: {
+    gap: spacing.sm + 2,
+  },
+  menuCard: {
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.lg,
+  },
+  rowIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.sm,
+    backgroundColor: '#F3F3F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadPill: {
+    minWidth: 26,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primary.DEFAULT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadPillText: {
+    fontFamily: fontFamily.semiBold,
+    fontSize: 12,
+    color: colors.text.inverted,
+    fontVariant: ['tabular-nums'],
+  },
+  roadmapList: {
+    gap: spacing.md,
   },
 });

@@ -1,11 +1,19 @@
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
   Info,
+  X,
 } from 'lucide-react-native';
-import { colors, radii, spacing } from '@/theme/tokens';
+import { colors, fontFamily, radii, spacing } from '@/theme/tokens';
 
 export type BannerTone = 'info' | 'warning' | 'error' | 'success';
 
@@ -13,6 +21,9 @@ export interface StatusBannerProps {
   tone: BannerTone;
   title?: string;
   message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  onDismiss?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -51,6 +62,9 @@ export function StatusBanner({
   tone,
   title,
   message,
+  actionLabel,
+  onAction,
+  onDismiss,
   style,
   testID,
 }: StatusBannerProps) {
@@ -68,6 +82,7 @@ export function StatusBanner({
     <View
       testID={testID}
       accessibilityRole={tone === 'error' || tone === 'warning' ? 'alert' : 'summary'}
+      accessibilityLiveRegion={tone === 'error' ? 'assertive' : 'polite'}
       style={[
         styles.container,
         { backgroundColor: palette.bg, borderColor: palette.border },
@@ -80,7 +95,31 @@ export function StatusBanner({
           <Text style={[styles.title, { color: palette.text }]}>{title}</Text>
         ) : null}
         <Text style={[styles.message, { color: palette.text }]}>{message}</Text>
+        {actionLabel && onAction ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={actionLabel}
+            onPress={onAction}
+            hitSlop={8}
+            style={styles.actionButton}
+          >
+            <Text style={[styles.actionLabel, { color: palette.text }]}>
+              {actionLabel}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
+      {onDismiss ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss notice"
+          onPress={onDismiss}
+          hitSlop={12}
+          style={styles.dismissButton}
+        >
+          <X size={16} color={palette.text} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -91,24 +130,44 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     borderWidth: 1,
     borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     gap: spacing.sm,
   },
   icon: {
-    marginTop: 1,
+    marginTop: 2,
   },
   textWrap: {
     flex: 1,
     gap: 2,
   },
   title: {
+    fontFamily: fontFamily.semiBold,
     fontSize: 13,
-    fontWeight: '700',
     lineHeight: 18,
   },
   message: {
+    fontFamily: fontFamily.regular,
     fontSize: 13,
     lineHeight: 18,
+  },
+  actionButton: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.xs,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingVertical: 6,
+  },
+  actionLabel: {
+    fontFamily: fontFamily.semiBold,
+    fontSize: 13,
+    textDecorationLine: 'underline',
+  },
+  dismissButton: {
+    padding: 4,
+    minWidth: 36,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

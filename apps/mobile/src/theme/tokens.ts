@@ -6,10 +6,29 @@
  * numeric spacing, border radii, typography, and accessible touch targets.
  */
 
-import { colors } from '@crelune/ui/colors';
-import type { TextStyle } from 'react-native';
+import { colors as baseColors } from '@crelune/ui/colors';
+import type { TextStyle, ViewStyle } from 'react-native';
 
-export { colors };
+export const fontFamily = {
+  regular: 'PlusJakartaSans-Regular',
+  medium: 'PlusJakartaSans-Medium',
+  semiBold: 'PlusJakartaSans-SemiBold',
+  bold: 'PlusJakartaSans-Bold',
+} as const;
+
+export const colors = {
+  ...baseColors,
+  surface: {
+    ...baseColors.surface,
+    subtle: '#F8F8FA',
+    muted: '#EFEFF3',
+    tonal: '#F2F2F6',
+  },
+  text: {
+    ...baseColors.text,
+    primary: '#18171F',
+  },
+} as const;
 
 export const spacing = {
   xs: 4,
@@ -22,11 +41,35 @@ export const spacing = {
 } as const;
 
 export const radii = {
-  sm: 8,
-  md: 10,
-  lg: 12,
-  xl: 16,
+  sm: 10,
+  md: 16,
+  lg: 22,
+  xl: 28,
   pill: 9999,
+} as const;
+
+export const shadows: Record<'xs' | 'floating' | 'md', ViewStyle> = {
+  xs: {
+    shadowColor: '#18171F',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.045,
+    shadowRadius: 16,
+    elevation: 2,
+  },
+  floating: {
+    shadowColor: '#18171F',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.09,
+    shadowRadius: 24,
+    elevation: 6,
+  },
+  md: {
+    shadowColor: '#18171F',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.12,
+    shadowRadius: 28,
+    elevation: 8,
+  },
 } as const;
 
 export const touchTarget = {
@@ -36,66 +79,77 @@ export const touchTarget = {
 
 export const typography: Record<string, TextStyle> = {
   display: {
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: '700',
-    letterSpacing: -0.4,
+    fontFamily: fontFamily.semiBold,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.7,
     color: colors.text.primary,
   },
   title: {
-    fontSize: 21,
-    lineHeight: 27,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+    fontFamily: fontFamily.semiBold,
+    fontSize: 19,
+    lineHeight: 25,
+    letterSpacing: -0.35,
     color: colors.text.primary,
   },
   sectionTitle: {
+    fontFamily: fontFamily.semiBold,
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: '600',
-    letterSpacing: -0.1,
+    letterSpacing: -0.2,
     color: colors.text.primary,
   },
   cardTitle: {
+    fontFamily: fontFamily.medium,
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: '600',
+    letterSpacing: -0.15,
     color: colors.text.primary,
   },
   body: {
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '400',
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.text.primary,
   },
   bodyStrong: {
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '600',
+    fontFamily: fontFamily.semiBold,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.text.primary,
   },
   secondary: {
+    fontFamily: fontFamily.regular,
     fontSize: 13,
     lineHeight: 19,
-    fontWeight: '400',
     color: colors.text.secondary,
   },
   label: {
+    fontFamily: fontFamily.medium,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '600',
     color: colors.text.primary,
   },
   caption: {
+    fontFamily: fontFamily.medium,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '500',
+    letterSpacing: 0.05,
+    fontVariant: ['tabular-nums'],
+    color: colors.text.secondary,
+  },
+  tag: {
+    fontFamily: fontFamily.semiBold,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 0.2,
     color: colors.text.secondary,
   },
   metric: {
-    fontSize: 24,
-    lineHeight: 28,
-    fontWeight: '700',
+    fontFamily: fontFamily.semiBold,
+    fontSize: 30,
+    lineHeight: 34,
+    letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
     color: colors.text.primary,
   },
@@ -103,8 +157,10 @@ export const typography: Record<string, TextStyle> = {
 
 export const theme = {
   colors,
+  fontFamily,
   spacing,
   radii,
+  shadows,
   touchTarget,
   typography,
 } as const;

@@ -6,6 +6,7 @@
  */
 
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -56,6 +57,12 @@ export interface CreativeObjectStorageProvider {
   createPresignedPutUrl(
     input: PresignedCreativePutInput
   ): Promise<PresignedCreativePutResult>;
+  copyPrivateObject?(input: {
+    sourceKey: string;
+    destinationKey: string;
+    contentType: string;
+    cacheControl?: string;
+  }): Promise<void>;
   putPrivateObject(input: PutPrivateObjectInput): Promise<void>;
   headObject(key: string): Promise<HeadObjectResult>;
   getObjectBounded(key: string, maxBytes: number): Promise<GetObjectResult>;
@@ -133,6 +140,30 @@ export class NeonS3CreativeStorageProvider implements CreativeObjectStorageProvi
       },
       expiresAt: new Date(Date.now() + ttl * 1000),
     };
+  }
+
+  async copyPrivateObject(input: {
+    sourceKey: string;
+    destinationKey: string;
+    contentType: string;
+    cacheControl?: string;
+  }): Promise<void> {
+    assertCreativeKeyEnvPrefix(input.sourceKey, this.envPrefix);
+    assertCreativeKeyEnvPrefix(input.destinationKey, this.envPrefix);
+    const encodedSourceKey = encodeURIComponent(input.sourceKey).replace(
+      /%2F/g,
+      '/'
+    );
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.bucket,
+        Key: input.destinationKey,
+        CopySource: `${this.bucket}/${encodedSourceKey}`,
+        MetadataDirective: 'REPLACE',
+        ContentType: input.contentType,
+        CacheControl: input.cacheControl ?? 'private, no-store',
+      })
+    );
   }
 
   async putPrivateObject(input: PutPrivateObjectInput): Promise<void> {

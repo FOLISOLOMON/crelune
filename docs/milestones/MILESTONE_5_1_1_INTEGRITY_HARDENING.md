@@ -63,3 +63,4 @@ All checks ran against verified Neon `development` (`br-nameless-silence-bexjp44
 
 - **Neon `development` cleanup:** Verified `0` leftover test rows across `templates`, `template_versions`, `template_field_mappings`, `creative_upload_intents`, `creative_agents`, `creative_job_dispatches`, `export_records`, `creative_storage_cleanups`, and `design_jobs` template references.
 - **Neon `production` isolation:** Verified `production` (`br-withered-moon-be8coj8h`) remains untouched (`[]` object-storage buckets, `written_data_bytes: 0`).
+

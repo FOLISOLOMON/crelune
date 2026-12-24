@@ -1,21 +1,35 @@
 import React from 'react';
-import { Calendar } from 'lucide-react';
-import { Header, EmptyState } from '@crelune/ui';
+import { redirect } from 'next/navigation';
+import { SessionRevokedNotice } from '@/components/auth/SessionRevokedNotice';
+import { EventsWorkspaceClient } from '@/components/events/EventsWorkspaceClient';
+import { resolveAuthenticatedOwner } from '@/lib/auth/owner-guard';
+import { listEvents } from '@/lib/events/event-service';
 
-export default function EventsPage() {
-  return (
-    <div className="space-y-6">
-      <Header
-        title="Events & Programmes"
-        description="Church calendar, special programmes, services, and creative requirements"
-      />
+export const dynamic = 'force-dynamic';
 
-      <EmptyState
-        icon={<Calendar className="w-6 h-6" />}
-        badgeText="Scheduled for Milestone 7"
-        title="Events & Programmes Activate in Milestone 7"
-        description="The event module will manage church calendar milestones, linked creative design jobs, and production deadlines, preventing last-minute preparation bottlenecks."
-      />
-    </div>
+export default async function EventsPage() {
+  const auth = await resolveAuthenticatedOwner();
+
+  if (auth.status === 'unauthenticated') {
+    redirect('/login');
+  }
+
+  if (auth.status === 'revoked') {
+    return <SessionRevokedNotice />;
+  }
+
+  const initialData = await listEvents(
+    auth.owner.profile.organisationId,
+    auth.owner.profile.id,
+    {
+      status: 'active',
+      category: 'ALL',
+      scope: 'upcoming',
+      includeArchived: false,
+      page: 1,
+      limit: 25,
+    }
   );
+
+  return <EventsWorkspaceClient initialData={initialData} />;
 }

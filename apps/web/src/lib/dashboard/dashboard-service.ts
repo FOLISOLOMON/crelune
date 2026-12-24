@@ -11,10 +11,12 @@ import type {
   BirthdayCalendarMemberItem,
   BirthdayOverviewCounts,
   DesignJobSummary,
+  EventSummary,
   NotificationItem,
 } from '@crelune/shared';
 import { getBirthdayOverview } from '@/lib/birthdays/birthday-overview-service';
 import { listDesignJobs } from '@/lib/designs/design-job-service';
+import { listEvents } from '@/lib/events/event-service';
 import { listOwnerNotifications } from '@/lib/notifications/notification-service';
 
 export interface DashboardSnapshot {
@@ -27,6 +29,8 @@ export interface DashboardSnapshot {
   activeDesignJobsCount: number;
   awaitingReviewCount: number;
   recentDesignJobs: DesignJobSummary[];
+  upcomingEventsCount: number;
+  upcomingEvents: EventSummary[];
   dbHealth: {
     connected: boolean;
     latencyMs?: number;
@@ -58,7 +62,7 @@ export async function getDashboardSnapshot(
       }),
     ]);
 
-  const [notificationData, designData, dbHealth] = await Promise.all([
+  const [notificationData, designData, eventData, dbHealth] = await Promise.all([
     listOwnerNotifications(
       { userId: ownerUserId, organisationId },
       { unreadOnly: false, page: 1, limit: 4 }
@@ -67,6 +71,14 @@ export async function getDashboardSnapshot(
       status: 'active',
       category: 'ALL',
       priority: 'ALL',
+      page: 1,
+      limit: 5,
+    }),
+    listEvents(organisationId, ownerUserId, {
+      status: 'active',
+      category: 'ALL',
+      scope: 'upcoming',
+      includeArchived: false,
       page: 1,
       limit: 5,
     }),
@@ -83,6 +95,8 @@ export async function getDashboardSnapshot(
     activeDesignJobsCount: designData.pagination.total,
     awaitingReviewCount: designData.statusCounts.AWAITING_REVIEW,
     recentDesignJobs: designData.jobs,
+    upcomingEventsCount: eventData.pagination.total,
+    upcomingEvents: eventData.events,
     dbHealth,
   };
 }

@@ -11,6 +11,7 @@ import { CreluneApiClient, isRetryableQueryError } from '@/api/client';
 import { createExpoSecureCredentialStorage } from '@/auth/secure-store';
 import { SessionManager } from '@/auth/session-manager';
 import { buildDeviceMetadata, resolveMobileApiBaseUrl } from '@/config/env';
+import { clearTemporaryExportFiles } from '@/platform/file-system';
 
 export async function clearPrivateImageMemoryCache(): Promise<void> {
   try {
@@ -28,7 +29,8 @@ export const mobileQueryClient = new QueryClient({
       staleTime: 30_000,
       gcTime: 5 * 60_000,
       refetchOnReconnect: true,
-      retry: (failureCount, error) => failureCount < 1 && isRetryableQueryError(error),
+      retry: (failureCount, error) =>
+        failureCount < 1 && isRetryableQueryError(error),
     },
     mutations: {
       retry: false,
@@ -43,6 +45,7 @@ export const mobileSessionManager = new SessionManager({
   onClearProtectedCaches: async () => {
     mobileQueryClient.clear();
     await clearPrivateImageMemoryCache();
+    await clearTemporaryExportFiles();
   },
 });
 

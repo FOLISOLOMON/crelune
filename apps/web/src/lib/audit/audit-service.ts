@@ -46,6 +46,14 @@ export const AUDIT_ACTIONS = {
   MOBILE_SESSION_REUSE_DETECTED: 'MOBILE_SESSION_REUSE_DETECTED',
   MOBILE_DEVICE_REVOKED: 'MOBILE_DEVICE_REVOKED',
   NOTIFICATION_PREFERENCES_UPDATED: 'NOTIFICATION_PREFERENCES_UPDATED',
+  EVENT_CREATED: 'EVENT_CREATED',
+  EVENT_UPDATED: 'EVENT_UPDATED',
+  EVENT_ARCHIVED: 'EVENT_ARCHIVED',
+  EVENT_RESTORED: 'EVENT_RESTORED',
+  EVENT_MATERIAL_CREATED: 'EVENT_MATERIAL_CREATED',
+  EVENT_MATERIAL_UPDATED: 'EVENT_MATERIAL_UPDATED',
+  EVENT_MATERIAL_DELETED: 'EVENT_MATERIAL_DELETED',
+  EVENT_MATERIAL_DESIGN_CREATED: 'EVENT_MATERIAL_DESIGN_CREATED',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -112,7 +120,10 @@ export interface RecordAuditEventInput {
     | 'CreativeJobDispatch'
     | 'ExportRecord'
     | 'MobileDevice'
-    | 'MobileSession';
+    | 'MobileSession'
+    | 'Event'
+    | 'EventMaterial'
+    | 'EventReminder';
   entityId: string;
   metadata?: Record<string, unknown> | null;
 }

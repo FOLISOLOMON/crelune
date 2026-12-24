@@ -75,3 +75,4 @@ Explicit rejections verified in `apps/web/src/lib/storage/storage-config.test.ts
 | Neon `development` PG + S3 Integration | `cmd /c "npm run test:integration:db"` | **PASS** — `4` test files, `17` tests passed (`0` failed, `0` skipped) including EXIF/GPS stripped Neon S3 persistence and all `6` durable cleanup/retry/rejection scenarios. |
 | Production Build | `cmd /c "npm run build"` | **PASS** — Next.js `15.5.29` production build + `tsc -b` across workspace packages. |
 | Post-Test Cleanliness & Prod Isolation | Node/Prisma count + `neon.cmd` | **PASS** — `members: 0`, `auditLogs: 0`, `authThrottles: 0`, `pendingStorageCleanups: 0`; `crelune-dev-member-photos`: `0` objects; `production` (`br-withered-moon-be8coj8h`): `[]` buckets, `written_data_bytes: 0`. |
+

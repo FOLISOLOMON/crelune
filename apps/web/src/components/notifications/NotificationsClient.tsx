@@ -336,11 +336,18 @@ export function NotificationsClient({ initialData }: NotificationsClientProps) {
                     </h3>
                     <Badge
                       variant={
-                        item.type === 'BIRTHDAY_REMINDER' ? 'primary' : 'default'
+                        item.type === 'BIRTHDAY_REMINDER' ||
+                        item.type === 'EVENT_REMINDER'
+                          ? 'primary'
+                          : 'default'
                       }
                       size="sm"
                     >
-                      {item.type === 'BIRTHDAY_REMINDER' ? 'Birthday' : 'System'}
+                      {item.type === 'BIRTHDAY_REMINDER'
+                        ? 'Birthday'
+                        : item.type === 'EVENT_REMINDER'
+                          ? 'Programme'
+                          : 'System'}
                     </Badge>
                   </div>
                   <p className="text-xs text-[#24212B]/90 leading-relaxed">

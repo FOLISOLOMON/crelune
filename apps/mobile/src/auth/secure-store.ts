@@ -25,6 +25,7 @@ export type StoredMobileCredentials = MobileAuthSessionResponse;
 export class SecureStoragePersistenceError extends Error {
   constructor(message: string) {
     super(message);
+    Object.setPrototypeOf(this, new.target.prototype);
     this.name = 'SecureStoragePersistenceError';
   }
 }

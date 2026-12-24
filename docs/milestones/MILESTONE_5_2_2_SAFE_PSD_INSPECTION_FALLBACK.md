@@ -51,3 +51,4 @@
 ## 3. Future Reconsideration Note
 
 Automatic PSD parsing may be reconsidered only in a future, separately approved stage using genuine OS-level process isolation, hard memory/resource controls, a restricted filesystem, and zero network or application-secret access.
+

@@ -77,3 +77,4 @@ All checks below were executed cleanly **after** all code & test edits:
 1. **Automated Reminder Delivery Scheduler:** In-app reminders can be generated and processed synchronously via the `/api/birthdays/sync` endpoint or Settings/Birthdays UI, and `/api/cron/birthday-reminders` enforces `CRON_SECRET`; continuous time-based automated cron invocation relies on external production deployment scheduling (Vercel Cron / server cron — Milestone 9).
 2. **Browser E2E Tests:** Interactive UI state flows are verified in `jsdom` via `@testing-library/react`; headless browser Playwright/Cypress E2E tests are deferred to Milestone 9 QA.
 3. **Milestone 5+ Deferred Scope:** No Template management, Affinity 3.3 integration, Windows Creative Agent, Events/Programmes, or Asset Library runtime implementation was started; `templateId` and `eventId` on `DesignJob` remain forward-compatible nullable fields.
+
